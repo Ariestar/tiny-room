@@ -1,52 +1,34 @@
-import { NextRequest, NextResponse } from "next/server";
-import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import { NextResponse } from "next/server";
+import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import crypto from "crypto";
+import { r2, R2_BUCKET, R2_PUBLIC_URL } from "@/lib/r2";
+import { getSession } from "@/lib/auth/session";
+import { z } from "zod";
 
-const R2_ENDPOINT = `https://${process.env.CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com`;
-
-const s3Client = new S3Client({
-	region: "auto",
-	endpoint: R2_ENDPOINT,
-	credentials: {
-		accessKeyId: process.env.R2_ACCESS_KEY_ID!,
-		secretAccessKey: process.env.R2_SECRET_ACCESS_KEY!,
-	},
+const schema = z.object({
+	filename: z.string().min(1),
+	contentType: z.string().min(1),
 });
 
-const generateRandomString = (length: number) => crypto.randomBytes(length).toString("hex");
+export async function POST(request: Request) {
+	const session = await getSession();
+	if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-export async function POST(request: NextRequest) {
-	try {
-		const { filename, contentType } = await request.json();
-
-		if (!filename || !contentType) {
-			return NextResponse.json(
-				{ error: "Filename and contentType are required" },
-				{ status: 400 }
-			);
-		}
-
-		const randomSuffix = generateRandomString(8);
-		const uniqueFilename = `${Date.now()}-${randomSuffix}-${filename}`;
-
-		const command = new PutObjectCommand({
-			Bucket: process.env.R2_BUCKET_NAME!,
-			Key: uniqueFilename,
-			ContentType: contentType,
-		});
-
-		const url = await getSignedUrl(s3Client, command, { expiresIn: 300 });
-
-		const objectUrl = `${process.env.R2_PUBLIC_URL}/${uniqueFilename}`;
-
-		return NextResponse.json({
-			uploadUrl: url,
-			objectUrl: objectUrl,
-			key: uniqueFilename,
-		});
-	} catch (error) {
-		console.error("Error creating pre-signed URL:", error);
-		return NextResponse.json({ error: "Failed to create pre-signed URL" }, { status: 500 });
+	const body = await request.json();
+	const parsed = schema.safeParse(body);
+	if (!parsed.success) {
+		return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
 	}
+
+	const key = `gallery/${Date.now()}-${parsed.data.filename}`;
+	const command = new PutObjectCommand({
+		Bucket: R2_BUCKET,
+		Key: key,
+		ContentType: parsed.data.contentType,
+	});
+
+	const uploadUrl = await getSignedUrl(r2, command, { expiresIn: 600 });
+	const publicUrl = `${R2_PUBLIC_URL}/${key}`;
+
+	return NextResponse.json({ uploadUrl, publicUrl, key });
 }

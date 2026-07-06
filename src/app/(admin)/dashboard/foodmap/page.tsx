@@ -1,117 +1,123 @@
-'use client'
+"use client";
 
-import { useState } from 'react'
-import { PageTitle } from '@/components/ui/PageTitle'
-import { RestaurantTable } from '@/components/feature/dashboard/RestaurantTable'
-import { RestaurantForm } from '@/components/feature/dashboard/RestaurantForm'
-import type { Restaurant } from '@/types/foodmap'
+import { useEffect, useState } from "react";
 
-// API 输入数据类型（tags 是字符串而不是数组）
-type RestaurantApiInput = Omit<Restaurant, 'id' | 'tags'> & {
-    tags?: string
+interface Restaurant {
+	id: string;
+	name: string;
+	address: string;
+	lat: number;
+	lng: number;
+	rating: number | null;
+	visitStatus: string;
+	tags: string[] | null;
 }
 
-export default function DashboardFoodMapPage() {
-    const [showForm, setShowForm] = useState(false)
-    const [editingRestaurant, setEditingRestaurant] = useState<Restaurant | undefined>(undefined)
-    const [refreshKey, setRefreshKey] = useState(0)
+export default function FoodMapAdminPage() {
+	const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
+	const [loading, setLoading] = useState(true);
+	const [showForm, setShowForm] = useState(false);
 
-    const handleAddRestaurant = () => {
-        setEditingRestaurant(undefined)
-        setShowForm(true)
-    }
+	const loadData = () => {
+		fetch("/api/restaurants")
+			.then((r) => r.json())
+			.then(setRestaurants)
+			.finally(() => setLoading(false));
+	};
 
-    const handleEditRestaurant = (restaurant: Restaurant) => {
-        setEditingRestaurant(restaurant)
-        setShowForm(true)
-    }
+	useEffect(loadData, []);
 
-    const handleDeleteRestaurant = async (restaurantId: string) => {
-        if (!confirm('确定要删除这家餐厅吗？')) {
-            return
-        }
+	const handleDelete = async (id: string) => {
+		if (!confirm("确定删除？")) return;
+		await fetch(`/api/restaurants/${id}`, { method: "DELETE" });
+		setRestaurants((prev) => prev.filter((r) => r.id !== id));
+	};
 
-        try {
-            const response = await fetch(`/api/food-map/restaurants/${restaurantId}`, {
-                method: 'DELETE',
-            })
+	const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
+		e.preventDefault();
+		const form = new FormData(e.currentTarget);
+		const body = {
+			name: form.get("name") as string,
+			address: form.get("address") as string,
+			lat: Number(form.get("lat")),
+			lng: Number(form.get("lng")),
+			rating: form.get("rating") ? Number(form.get("rating")) : undefined,
+			visitStatus: (form.get("visitStatus") as string) || "未去",
+			tags: (form.get("tags") as string).split(",").map((t) => t.trim()).filter(Boolean),
+		};
+		const res = await fetch("/api/restaurants", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify(body),
+		});
+		if (res.ok) {
+			setShowForm(false);
+			loadData();
+		}
+	};
 
-            if (response.ok) {
-                // 刷新表格数据
-                setRefreshKey(prev => prev + 1)
-            } else {
-                alert('删除失败，请重试')
-            }
-        } catch (error) {
-            console.error('删除餐厅失败:', error)
-            alert('删除失败，请重试')
-        }
-    }
+	if (loading) return <p className="text-muted-foreground">加载中...</p>;
 
-    const handleFormSubmit = async (restaurantData: RestaurantApiInput) => {
-        try {
-            const url = editingRestaurant
-                ? `/api/food-map/restaurants/${editingRestaurant.id}`
-                : '/api/food-map/restaurants'
+	return (
+		<div className="space-y-6">
+			<div className="flex items-center justify-between">
+				<h2 className="text-xl font-bold">食物地图管理</h2>
+				<button
+					onClick={() => setShowForm(!showForm)}
+					className="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground"
+				>
+					{showForm ? "取消" : "新增"}
+				</button>
+			</div>
 
-            const method = editingRestaurant ? 'PUT' : 'POST'
+			{showForm && (
+				<form onSubmit={handleCreate} className="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-2">
+					<input name="name" placeholder="名称" required className="rounded border border-border bg-background px-3 py-2 text-sm" />
+					<input name="address" placeholder="地址" required className="rounded border border-border bg-background px-3 py-2 text-sm" />
+					<input name="lat" placeholder="纬度" type="number" step="any" required className="rounded border border-border bg-background px-3 py-2 text-sm" />
+					<input name="lng" placeholder="经度" type="number" step="any" required className="rounded border border-border bg-background px-3 py-2 text-sm" />
+					<input name="rating" placeholder="评分 (0-5)" type="number" step="0.1" className="rounded border border-border bg-background px-3 py-2 text-sm" />
+					<input name="tags" placeholder="标签 (逗号分隔)" className="rounded border border-border bg-background px-3 py-2 text-sm" />
+					<select name="visitStatus" className="rounded border border-border bg-background px-3 py-2 text-sm">
+						<option value="未去">未去</option>
+						<option value="已去">已去</option>
+						<option value="想去">想去</option>
+					</select>
+					<button type="submit" className="rounded bg-primary px-3 py-2 text-sm text-primary-foreground">
+						保存
+					</button>
+				</form>
+			)}
 
-            const response = await fetch(url, {
-                method,
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify(restaurantData),
-            })
-
-            if (response.ok) {
-                setShowForm(false)
-                setEditingRestaurant(undefined)
-                // 刷新表格数据
-                setRefreshKey(prev => prev + 1)
-            } else {
-                const errorData = await response.json()
-                alert(`${editingRestaurant ? '更新' : '添加'}失败: ${errorData.error || '未知错误'}`)
-            }
-        } catch (error) {
-            console.error('操作失败:', error)
-            alert(`${editingRestaurant ? '更新' : '添加'}失败，请重试`)
-        }
-    }
-
-    const handleFormCancel = () => {
-        setShowForm(false)
-        setEditingRestaurant(undefined)
-    }
-
-    return (
-        <div className="container mx-auto py-10">
-            <div className="mb-8">
-                <PageTitle title="美食地图管理" emoji="🗺️" />
-                <p className="text-muted-foreground mt-2">
-                    管理您的美食收藏，添加、编辑和组织餐厅信息
-                </p>
-            </div>
-
-            {showForm ? (
-                <div className="mb-8">
-                    <h2 className="text-lg font-medium mb-4">
-                        {editingRestaurant ? '编辑餐厅' : '添加新餐厅'}
-                    </h2>
-                    <RestaurantForm
-                        onSubmit={handleFormSubmit}
-                        onCancel={handleFormCancel}
-                        initialData={editingRestaurant}
-                    />
-                </div>
-            ) : (
-                <RestaurantTable
-                    key={refreshKey}
-                    onAdd={handleAddRestaurant}
-                    onEdit={handleEditRestaurant}
-                    onDelete={handleDeleteRestaurant}
-                />
-            )}
-        </div>
-    )
+			<table className="w-full text-sm">
+				<thead>
+					<tr className="border-b border-border text-left">
+						<th className="py-2 font-medium">名称</th>
+						<th className="py-2 font-medium">地址</th>
+						<th className="py-2 font-medium">评分</th>
+						<th className="py-2 font-medium">状态</th>
+						<th className="py-2 font-medium">操作</th>
+					</tr>
+				</thead>
+				<tbody>
+					{restaurants.map((r) => (
+						<tr key={r.id} className="border-b border-border">
+							<td className="py-2">{r.name}</td>
+							<td className="py-2 text-muted-foreground">{r.address}</td>
+							<td className="py-2">{r.rating ?? "-"}</td>
+							<td className="py-2">{r.visitStatus}</td>
+							<td className="py-2">
+								<button
+									onClick={() => handleDelete(r.id)}
+									className="text-red-500 hover:underline"
+								>
+									删除
+								</button>
+							</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</div>
+	);
 }

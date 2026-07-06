@@ -1,90 +1,101 @@
 "use client";
 
-import React, { useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import Image from "next/image";
 
-const GalleryAdminPage = () => {
-	const [file, setFile] = useState<File | null>(null);
-	const [status, setStatus] = useState<"idle" | "uploading" | "success" | "error">("idle");
-	const [message, setMessage] = useState("");
+interface GalleryItem {
+	id: string;
+	title: string;
+	imageUrl: string;
+	createdAt: string;
+}
 
-	const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-		if (e.target.files) {
-			setFile(e.target.files[0]);
-			setStatus("idle");
-			setMessage("");
-		}
+export default function GalleryAdminPage() {
+	const [items, setItems] = useState<GalleryItem[]>([]);
+	const [loading, setLoading] = useState(true);
+	const [uploading, setUploading] = useState(false);
+	const fileRef = useRef<HTMLInputElement>(null);
+
+	const loadData = () => {
+		fetch("/api/gallery/items")
+			.then((r) => r.json())
+			.then(setItems)
+			.finally(() => setLoading(false));
 	};
 
+	useEffect(loadData, []);
+
 	const handleUpload = async () => {
-		if (!file) {
-			setMessage("Please select a file first.");
-			return;
-		}
+		const file = fileRef.current?.files?.[0];
+		if (!file) return;
 
-		setStatus("uploading");
-		setMessage("Requesting upload URL...");
-
+		setUploading(true);
 		try {
-			// Step 1: Get a pre-signed URL from our API
-			const response = await fetch("/api/gallery/upload", {
+			const res = await fetch("/api/gallery/upload", {
 				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-				},
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ filename: file.name, contentType: file.type }),
+			});
+			const { uploadUrl, publicUrl } = await res.json();
+
+			await fetch(uploadUrl, {
+				method: "PUT",
+				headers: { "Content-Type": file.type },
+				body: file,
+			});
+
+			await fetch("/api/gallery/items", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({
-					filename: file.name,
-					contentType: file.type,
+					title: file.name.replace(/\.[^.]+$/, ""),
+					imageUrl: publicUrl,
+					format: file.type,
+					size: file.size,
 				}),
 			});
 
-			if (!response.ok) {
-				throw new Error("Failed to get pre-signed URL.");
-			}
-
-			const { uploadUrl, objectUrl, key } = await response.json();
-			setMessage("Uploading file...");
-
-			// Step 2: Upload the file directly to R2 using the pre-signed URL
-			const uploadResponse = await fetch(uploadUrl, {
-				method: "PUT",
-				body: file,
-				headers: {
-					"Content-Type": file.type,
-				},
-			});
-
-			if (!uploadResponse.ok) {
-				throw new Error("File upload to R2 failed.");
-			}
-
-			setMessage(`Upload successful! File available at: ${objectUrl}`);
-			setStatus("success");
-
-			// TODO: Step 3 - Save the objectUrl and other metadata to our database
-			// We will implement this in the next step.
-			console.log("File uploaded successfully. Key:", key);
-		} catch (error) {
-			console.error(error);
-			setMessage(error instanceof Error ? error.message : "An unknown error occurred.");
-			setStatus("error");
+			loadData();
+			if (fileRef.current) fileRef.current.value = "";
+		} finally {
+			setUploading(false);
 		}
 	};
 
-	return (
-		<div>
-			<h1>Gallery Management</h1>
-			<p>Upload new images to your gallery.</p>
+	if (loading) return <p className="text-muted-foreground">加载中...</p>;
 
-			<div style={{ margin: "20px 0" }}>
-				<input type='file' onChange={handleFileChange} accept='image/*' />
-				<button onClick={handleUpload} disabled={!file || status === "uploading"}>
-					{status === "uploading" ? "Uploading..." : "Upload"}
-				</button>
+	return (
+		<div className="space-y-6">
+			<div className="flex items-center justify-between">
+				<h2 className="text-xl font-bold">相册管理</h2>
+				<div className="flex items-center gap-2">
+					<input ref={fileRef} type="file" accept="image/*" className="text-sm" />
+					<button
+						onClick={handleUpload}
+						disabled={uploading}
+						className="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground disabled:opacity-50"
+					>
+						{uploading ? "上传中..." : "上传"}
+					</button>
+				</div>
 			</div>
 
-			{message && <p>{message}</p>}
+			<div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-4">
+				{items.map((item) => (
+					<div key={item.id} className="overflow-hidden rounded-lg border border-border">
+						<Image
+							src={item.imageUrl}
+							alt={item.title}
+							width={300}
+							height={200}
+							className="aspect-[3/2] w-full object-cover"
+						/>
+						<div className="p-2">
+							<p className="truncate text-xs">{item.title}</p>
+						</div>
+					</div>
+				))}
+			</div>
 		</div>
 	);
-};
-
-export default GalleryAdminPage;
+}

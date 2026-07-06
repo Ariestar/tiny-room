@@ -1,32 +1,27 @@
-"use client"; // Required for Framer Motion hooks
+import Link from "next/link";
 
-import { ReactNode } from "react";
-import { AppShell } from "@/components/layout/AppShell";
-import { ParallaxBackground } from "@/components/animation/ParallaxBackground";
-import { useScroll, useSpring } from "framer-motion";
-
-interface PublicLayoutProps {
-    children: ReactNode;
-}
-
-export default function PublicLayout({ children }: PublicLayoutProps) {
-    // No longer need a ref for the container
-
-    // useScroll now defaults to window scroll
-    const { scrollYProgress } = useScroll();
-
-    // Apply a spring effect for smoother parallax
-    const smoothScrollYProgress = useSpring(scrollYProgress, {
-        stiffness: 200,
-        damping: 40,
-        restDelta: 0.001
-    });
-
-    return (
-        <div className="relative">
-            {/* The background is now fixed to the viewport and will react to window scroll */}
-            <ParallaxBackground scrollYProgress={smoothScrollYProgress} />
-            {children}
-        </div>
-    );
+export default function PublicLayout({ children }: { children: React.ReactNode }) {
+	return (
+		<>
+			<header className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur-sm">
+				<nav className="mx-auto flex max-w-4xl items-center justify-between px-6 py-3">
+					<Link href="/" className="text-lg font-semibold">
+						Tiny Room
+					</Link>
+					<div className="flex items-center gap-6 text-sm">
+						<Link href="/blog" className="hover:text-primary transition-colors">
+							博客
+						</Link>
+						<Link href="/foodmap" className="hover:text-primary transition-colors">
+							食物地图
+						</Link>
+						<Link href="/gallery" className="hover:text-primary transition-colors">
+							相册
+						</Link>
+					</div>
+				</nav>
+			</header>
+			{children}
+		</>
+	);
 }
