@@ -303,10 +303,10 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 		};
 
 		/**
-		 * Exact fit for path-constrained camera:
-		 *   screen = (world - cam(arc)) * z + center
-		 * Pick cam at note midspan, then
-		 *   z = min(halfViewport / |worldOffset|) over required points.
+		 * True fit under path-constrained camera.
+		 * screen = (world - cam(arc)) * z + center
+		 * For each candidate cam arc, z = min over points of halfView/|offset|.
+		 * Pick the candidate that maximizes z (best framing). No arc-length guesses.
 		 */
 		const computeFit = () => {
 			const vw = W || window.innerWidth;
@@ -317,50 +317,69 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 
 			const aFirst = arcs[0];
 			const aLast = arcs[arcs.length - 1];
-			const camArc = (aFirst + aLast) / 2;
-			const cam = pointAtArc(camArc, cl);
+			const span = Math.max(1, aLast - aFirst);
 
-			let maxDx = 0;
-			let maxDy = 0;
-			const consider = (wx: number, wy: number, pad = 0) => {
-				maxDx = Math.max(maxDx, Math.abs(wx - cam.x) + pad);
-				maxDy = Math.max(maxDy, Math.abs(wy - cam.y) + pad);
+			// Precompute world points we must keep on screen
+			const pts: { x: number; y: number }[] = [];
+			const pushBank = (a: number, bankPad: number, edgePad: number) => {
+				const p = pointAtArc(a, cl);
+				const hw = halfWidthAt(a);
+				const nx = -p.dy;
+				const ny = p.dx;
+				pts.push({ x: p.x, y: p.y });
+				pts.push({ x: p.x + nx * (hw + bankPad), y: p.y + ny * (hw + bankPad) });
+				pts.push({ x: p.x - nx * (hw + bankPad), y: p.y - ny * (hw + bankPad) });
+				// soft feather / halo
+				pts.push({ x: p.x + nx * (hw + edgePad), y: p.y + ny * (hw + edgePad) });
+				pts.push({ x: p.x - nx * (hw + edgePad), y: p.y - ny * (hw + edgePad) });
 			};
 
-			for (const a of arcs) {
-				const p = pointAtArc(a, cl);
-				const hw = halfWidthAt(a);
-				const nx = -p.dy;
-				const ny = p.dx;
-				// bead + title label headroom
-				consider(p.x, p.y, 56);
-				consider(p.x + nx * hw, p.y + ny * hw, 28);
-				consider(p.x - nx * hw, p.y - ny * hw, 28);
+			for (const a of arcs) pushBank(a, 8, 56);
+			const dens = Math.max(40, arcs.length * 8);
+			for (let i = 0; i <= dens; i++) {
+				pushBank(aFirst + (span * i) / dens, 0, 48);
 			}
 
-			// dense river samples between first and last note
-			const steps = Math.max(32, arcs.length * 6);
-			const span = Math.max(1, aLast - aFirst);
-			for (let i = 0; i <= steps; i++) {
-				const a = aFirst + (span * i) / steps;
-				const p = pointAtArc(a, cl);
-				const hw = halfWidthAt(a);
-				const nx = -p.dy;
-				const ny = p.dx;
-				consider(p.x + nx * hw, p.y + ny * hw, 20);
-				consider(p.x - nx * hw, p.y - ny * hw, 20);
-				// soft halo extends past bank
-				consider(p.x + nx * (hw + 48), p.y + ny * (hw + 48), 8);
-				consider(p.x - nx * (hw + 48), p.y - ny * (hw + 48), 8);
+			// usable half-viewport after HUD chrome
+			const halfW = vw * 0.42;
+			const halfH = vh * 0.38;
+
+			const scoreArc = (camArc: number) => {
+				const cam = pointAtArc(camArc, cl);
+				let maxDx = 1;
+				let maxDy = 1;
+				for (const p of pts) {
+					maxDx = Math.max(maxDx, Math.abs(p.x - cam.x));
+					maxDy = Math.max(maxDy, Math.abs(p.y - cam.y));
+				}
+				return Math.min(halfW / maxDx, halfH / maxDy);
+			};
+
+			// search cam arc across the note span (not just midpoint)
+			let bestArc = (aFirst + aLast) / 2;
+			let bestZ = scoreArc(bestArc);
+			const cand = 25;
+			for (let i = 0; i <= cand; i++) {
+				const a = aFirst + (span * i) / cand;
+				const z = scoreArc(a);
+				if (z > bestZ) {
+					bestZ = z;
+					bestArc = a;
+				}
+			}
+			// local refine
+			for (const d of [-span * 0.04, -span * 0.02, span * 0.02, span * 0.04]) {
+				const a = Math.min(aLast, Math.max(aFirst, bestArc + d));
+				const z = scoreArc(a);
+				if (z > bestZ) {
+					bestZ = z;
+					bestArc = a;
+				}
 			}
 
-			// HUD margins: top chrome / right year rail / bottom timeline
-			const halfW = vw * 0.4;
-			const halfH = vh * 0.36;
-			const z = Math.min(halfW / Math.max(1, maxDx), halfH / Math.max(1, maxDy));
 			return {
-				z: Math.min(1.2, Math.max(0.1, z)),
-				arc: camArc,
+				z: Math.min(1.35, Math.max(0.05, bestZ * 0.98)),
+				arc: bestArc,
 			};
 		};
 
@@ -383,13 +402,14 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 			velocity.current = 0;
 			killCamTween();
 			const { z, arc } = computeFit();
-			camTweenRef.current = gsap.to(camTarget, {
+			// drive target + live camera together so the frame is correct mid-tween
+			camTweenRef.current = gsap.to([camTarget, camCur], {
 				current: arc,
 				duration: 0.55,
 				ease: "power3.inOut",
 				overwrite: true,
 			});
-			gsap.to(zoomTargetRef, {
+			gsap.to([zoomTargetRef, zoomRef], {
 				current: z,
 				duration: 0.55,
 				ease: "power3.inOut",
@@ -402,7 +422,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 		camTarget.current = arcs[startIdx] ?? cl.total * 0.55;
 		camCur.current = camTarget.current;
 
-const particles = Array.from({ length: 42 }, () => ({
+		const particles = Array.from({ length: 42 }, () => ({
 			arc: Math.random() * cl.total,
 			lat: (Math.random() * 2 - 1) * 0.85,
 			speed: 28 + Math.random() * 55,
@@ -439,7 +459,7 @@ const particles = Array.from({ length: 42 }, () => ({
 		let blendFoam = [...init.foam] as [number, number, number];
 		let blendBank = [...init.bank] as [number, number, number];
 
-		const MAX_SAMPLES = 420;
+		const MAX_SAMPLES = 720;
 		const sx = new Float32Array(MAX_SAMPLES);
 		const sy = new Float32Array(MAX_SAMPLES);
 		const sdx = new Float32Array(MAX_SAMPLES);
@@ -491,10 +511,15 @@ const particles = Array.from({ length: 42 }, () => ({
 
 		// Sample in WORLD units. Drawing uses one canvas transform for zoom.
 		const sampleRiver = (camArc: number, z: number) => {
-			const step = 16;
-			const view = (Math.hypot(W, H) * 1.5) / Math.max(0.5, z);
+			// Cover more than the diagonal of the viewport in world units.
+			// CRITICAL: use real z (not floored) or zoomed-out views hard-clip the ribbon.
+			const zz = Math.max(0.04, z);
+			const view = (Math.hypot(W, H) * 1.15) / zz;
 			const start = camArc - view;
 			const end = camArc + view;
+			// adaptive step so we always fill the span within MAX_SAMPLES
+			const span = end - start;
+			const step = Math.max(10, span / (MAX_SAMPLES - 2));
 			let n = 0;
 			for (let a = start; a <= end && n < MAX_SAMPLES; a += step) {
 				const p = sampleAtArc(a);
@@ -993,7 +1018,7 @@ const particles = Array.from({ length: 42 }, () => ({
 		render();
 
 		// ---- input ----
-		const Z_MIN = 0.08;
+		const Z_MIN = 0.05;
 		const Z_MAX = 2.2;
 		const setZoom = (v: number) => {
 			zoomTargetRef.current = Math.min(Z_MAX, Math.max(Z_MIN, v));
