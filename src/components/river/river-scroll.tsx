@@ -173,6 +173,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 	const noteIndexRef = useRef(0);
 	const goToNoteRef = useRef<(i: number, opts?: { burst?: number }) => void>(() => {});
 	const fitAllRef = useRef<() => void>(() => {});
+	const fitYearRef = useRef<(year?: string) => void>(() => {});
 	const camTweenRef = useRef<gsap.core.Tween | null>(null);
 	const stepBurstRef = useRef({ dir: 0, count: 0, lastAt: 0 });
 	const hotkeys = useHotkeysOptional();
@@ -197,7 +198,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 
 	const [entered, setEntered] = useState(false);
 	const [igniting, setIgniting] = useState(false);
-	const [labelsOn, setLabelsOn] = useState(false);
+	const [labelsOn, setLabelsOn] = useState(true);
 	const focusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	const yearMarks = useMemo(() => {
@@ -305,23 +306,25 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 		};
 
 		/**
-		 * True fit under path-constrained camera.
+		 * True fit under path-constrained camera for a contiguous note range.
 		 * screen = (world - cam(arc)) * z + center
 		 * For each candidate cam arc, z = min over points of halfView/|offset|.
 		 * Pick the candidate that maximizes z (best framing). No arc-length guesses.
 		 */
-		const computeFit = () => {
+		const computeFit = (fromIdx = 0, toIdx = arcs.length - 1) => {
 			const vw = W || window.innerWidth;
 			const vh = H || window.innerHeight;
-			if (!arcs.length || vw < 2 || vh < 2) {
+			const lo = Math.max(0, Math.min(fromIdx, toIdx));
+			const hi = Math.min(arcs.length - 1, Math.max(fromIdx, toIdx));
+			if (!arcs.length || lo > hi || vw < 2 || vh < 2) {
 				return { z: 1, arc: camTarget.current };
 			}
 
-			const aFirst = arcs[0];
-			const aLast = arcs[arcs.length - 1];
+			const range = arcs.slice(lo, hi + 1);
+			const aFirst = range[0];
+			const aLast = range[range.length - 1];
 			const span = Math.max(1, aLast - aFirst);
 
-			// Precompute world points we must keep on screen
 			const pts: { x: number; y: number }[] = [];
 			const pushBank = (a: number, bankPad: number, edgePad: number) => {
 				const p = pointAtArc(a, cl);
@@ -331,18 +334,16 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 				pts.push({ x: p.x, y: p.y });
 				pts.push({ x: p.x + nx * (hw + bankPad), y: p.y + ny * (hw + bankPad) });
 				pts.push({ x: p.x - nx * (hw + bankPad), y: p.y - ny * (hw + bankPad) });
-				// soft feather / halo
 				pts.push({ x: p.x + nx * (hw + edgePad), y: p.y + ny * (hw + edgePad) });
 				pts.push({ x: p.x - nx * (hw + edgePad), y: p.y - ny * (hw + edgePad) });
 			};
 
-			for (const a of arcs) pushBank(a, 8, 56);
-			const dens = Math.max(40, arcs.length * 8);
+			for (const a of range) pushBank(a, 8, 56);
+			const dens = Math.max(24, range.length * 8);
 			for (let i = 0; i <= dens; i++) {
 				pushBank(aFirst + (span * i) / dens, 0, 48);
 			}
 
-			// usable half-viewport after HUD chrome
 			const halfW = vw * 0.42;
 			const halfH = vh * 0.38;
 
@@ -357,10 +358,9 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 				return Math.min(halfW / maxDx, halfH / maxDy);
 			};
 
-			// search cam arc across the note span (not just midpoint)
 			let bestArc = (aFirst + aLast) / 2;
 			let bestZ = scoreArc(bestArc);
-			const cand = 25;
+			const cand = range.length <= 2 ? 8 : 25;
 			for (let i = 0; i <= cand; i++) {
 				const a = aFirst + (span * i) / cand;
 				const z = scoreArc(a);
@@ -369,7 +369,6 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 					bestArc = a;
 				}
 			}
-			// local refine
 			for (const d of [-span * 0.04, -span * 0.02, span * 0.02, span * 0.04]) {
 				const a = Math.min(aLast, Math.max(aFirst, bestArc + d));
 				const z = scoreArc(a);
@@ -380,35 +379,15 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 			}
 
 			return {
-				z: Math.min(1.35, Math.max(0.05, bestZ * 0.98)),
+				z: Math.min(1.8, Math.max(0.05, bestZ * 0.98)),
 				arc: bestArc,
 			};
 		};
 
-		const goToNote = (index: number, opts?: { burst?: number }) => {
-			if (!arcs.length) return;
-			const i = Math.max(0, Math.min(arcs.length - 1, index));
-			noteIndexRef.current = i;
+		const applyFit = (fromIdx: number, toIdx: number) => {
 			velocity.current = 0;
 			killCamTween();
-			// burst: successive steps get shorter + slightly punchier
-			const b = Math.min(8, opts?.burst ?? 0);
-			const duration = Math.max(0.12, 0.34 - b * 0.028);
-			camTweenRef.current = gsap.to([camTarget, camCur], {
-				current: arcs[i],
-				duration,
-				ease: b > 2 ? "power4.out" : "power3.out",
-				overwrite: true,
-			});
-		};
-		goToNoteRef.current = goToNote;
-
-		const fitAll = () => {
-			if (!arcs.length) return;
-			velocity.current = 0;
-			killCamTween();
-			const { z, arc } = computeFit();
-			// drive target + live camera together so the frame is correct mid-tween
+			const { z, arc } = computeFit(fromIdx, toIdx);
 			camTweenRef.current = gsap.to([camTarget, camCur], {
 				current: arc,
 				duration: 0.55,
@@ -422,7 +401,52 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 				overwrite: true,
 			});
 		};
+
+		const goToNote = (index: number, opts?: { burst?: number }) => {
+			if (!arcs.length) return;
+			const i = Math.max(0, Math.min(arcs.length - 1, index));
+			noteIndexRef.current = i;
+			velocity.current = 0;
+			killCamTween();
+			const b = Math.min(8, opts?.burst ?? 0);
+			const duration = Math.max(0.12, 0.34 - b * 0.028);
+			camTweenRef.current = gsap.to([camTarget, camCur], {
+				current: arcs[i],
+				duration,
+				ease: b > 2 ? "power4.out" : "power3.out",
+				overwrite: true,
+			});
+		};
+		goToNoteRef.current = goToNote;
+
+		const fitAll = () => {
+			if (!arcs.length) return;
+			applyFit(0, arcs.length - 1);
+		};
 		fitAllRef.current = fitAll;
+
+		const fitYear = (year?: string) => {
+			if (!arcs.length || !posts.length) return;
+			const y =
+				year ||
+				activeYearRef.current ||
+				yearOf(posts[noteIndexRef.current]?.created);
+			let lo = -1;
+			let hi = -1;
+			for (let i = 0; i < posts.length; i++) {
+				if (yearOf(posts[i].created) === y) {
+					if (lo < 0) lo = i;
+					hi = i;
+				}
+			}
+			if (lo < 0) {
+				goToNote(noteIndexRef.current, { burst: 0 });
+				return;
+			}
+			applyFit(lo, hi);
+			activeYearRef.current = y;
+		};
+		fitYearRef.current = fitYear;
 
 		const startIdx = Math.max(0, arcs.length - 1);
 		noteIndexRef.current = startIdx;
@@ -1115,6 +1139,11 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 				fitAllRef.current();
 				return;
 			}
+			if (e.key === "2" && !e.ctrlKey && !e.metaKey) {
+				e.preventDefault();
+				fitYearRef.current();
+				return;
+			}
 			if ((e.key === "l" || e.key === "L") && !e.ctrlKey && !e.metaKey && !e.altKey) {
 				e.preventDefault();
 				window.dispatchEvent(new Event("river:toggle-labels"));
@@ -1160,8 +1189,8 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 	};
 
 	const jumpToYear = (year: string) => {
-		const idx = posts.findIndex((p) => yearOf(p.created) === year);
-		if (idx >= 0) jumpTo(idx);
+		// Frame the whole year span, not just the first note of that year
+		fitYearRef.current(year);
 	};
 
 	const nearestPost = posts[posts.length - 1];
@@ -1231,6 +1260,16 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 							title="全部 1"
 						>
 							全部
+						</button>
+						<span className="mx-1.5 opacity-40">·</span>
+						<button
+							type="button"
+							data-river-ui
+							onClick={() => fitYearRef.current()}
+							className="opacity-55 transition-colors hover:opacity-100"
+							title="年份 2"
+						>
+							年
 						</button>
 						<span className="mx-1.5 opacity-40">·</span>
 						<button

@@ -109,6 +109,14 @@ export const HOTKEY_CATALOG: HotkeyCommand[] = [
 		when: "blog",
 	},
 	{
+		id: "blog.zoom.year",
+		label: "定位当前年份",
+		keys: ["2"],
+		scope: "blog",
+		group: "笔记河",
+		when: "blog",
+	},
+	{
 		id: "blog.zoom.reset",
 		label: "默认缩放",
 		keys: ["0"],
