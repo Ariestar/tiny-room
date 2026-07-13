@@ -13,6 +13,7 @@
   --color-accent-foreground: var(--accent-fg);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
+  --font-serif: var(--font-serif);
   --radius-sm: 0.25rem;
   --radius-md: 0.5rem;
   --radius-lg: 0.75rem;
@@ -46,4 +47,293 @@ body {
   font-family: var(--font-sans);
   background: var(--bg);
   color: var(--fg);
+}
+
+/* ── River atmosphere ── */
+.river-stage {
+  cursor: grab;
+}
+.river-stage:active {
+  cursor: grabbing;
+}
+
+.river-stage-dark .river-vignette {
+  background:
+    radial-gradient(ellipse 75% 65% at 50% 48%, transparent 35%, rgba(2, 4, 12, 0.55) 100%),
+    linear-gradient(to bottom, rgba(2, 4, 12, 0.45) 0%, transparent 16%, transparent 80%, rgba(2, 4, 12, 0.55) 100%);
+}
+
+.river-stage-light .river-vignette {
+  background:
+    radial-gradient(ellipse 75% 65% at 50% 48%, transparent 40%, rgba(68, 48, 28, 0.1) 100%),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.35) 0%, transparent 18%, transparent 80%, rgba(68, 48, 28, 0.08) 100%);
+}
+
+.river-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+  mix-blend-mode: overlay;
+}
+
+.river-stage-light .river-grain {
+  opacity: 0.05;
+  mix-blend-mode: multiply;
+}
+
+.river-igniting canvas {
+  filter: brightness(1.4) saturate(1.1);
+  transition: filter 0.55s ease;
+}
+
+/* year rail — focus the existing item, hide siblings */
+.year-rail {
+  overflow: visible;
+}
+
+.year-rail-item {
+  transform-origin: right center;
+  transition:
+    transform 0.55s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.35s ease,
+    filter 0.35s ease,
+    color 0.3s ease;
+  will-change: transform, opacity;
+}
+
+.year-rail-item.year-rail-dim {
+  opacity: 0;
+  transform: scale(0.82) translateX(8px);
+  filter: blur(2px);
+  pointer-events: none;
+}
+
+.year-rail-item.year-rail-focus {
+  transform: scale(2.35);
+  opacity: 1;
+  filter: none;
+  z-index: 5;
+}
+
+.year-rail-item.year-rail-focus [data-label] {
+  text-shadow: 0 0 28px currentColor;
+}
+
+.note-card {
+  border-radius: 2px;
+}
+
+/* legacy */
+.river-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  cursor: grab;
+}
+.river-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes lantern-float {
+  0%, 100% { transform: translateY(0) rotate(-0.3deg); }
+  50% { transform: translateY(-8px) rotate(0.3deg); }
+}
+.river-lantern {
+  animation: lantern-float 6s ease-in-out infinite;
+}
+.lantern-focused {
+  z-index: 50;
+}
+
+/* ── Reading room: ink-river paper ── */
+.reading-room {
+  color: var(--fg);
+  background: var(--bg);
+}
+
+.reading-wash {
+  background:
+    radial-gradient(ellipse 90% 60% at 50% -10%, rgba(251, 191, 36, 0.14), transparent 55%),
+    radial-gradient(ellipse 70% 50% at 100% 30%, rgba(56, 189, 248, 0.1), transparent 50%),
+    radial-gradient(ellipse 60% 40% at 0% 80%, rgba(249, 115, 22, 0.08), transparent 50%),
+    linear-gradient(180deg, #efe2d2 0%, #f6efe6 40%, #ebe0d2 100%);
+}
+
+.dark .reading-wash {
+  background:
+    radial-gradient(ellipse 90% 60% at 50% -10%, rgba(251, 191, 36, 0.08), transparent 55%),
+    radial-gradient(ellipse 70% 50% at 100% 30%, rgba(56, 189, 248, 0.07), transparent 50%),
+    radial-gradient(ellipse 60% 40% at 0% 80%, rgba(217, 70, 140, 0.06), transparent 50%),
+    linear-gradient(180deg, #0c0d12 0%, #10131a 40%, #0a0b10 100%);
+}
+
+.reading-paper {
+  background:
+    linear-gradient(180deg, rgba(255, 252, 247, 0.96) 0%, rgba(250, 244, 234, 0.98) 100%);
+  border: 1px solid rgba(68, 40, 18, 0.08);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.65) inset,
+    0 30px 80px -30px rgba(68, 40, 18, 0.28),
+    0 12px 28px -18px rgba(68, 40, 18, 0.18);
+}
+
+.dark .reading-paper {
+  background:
+    linear-gradient(180deg, rgba(22, 24, 32, 0.96) 0%, rgba(16, 18, 26, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.04) inset,
+    0 30px 80px -30px rgba(0, 0, 0, 0.55),
+    0 12px 28px -18px rgba(0, 0, 0, 0.35);
+}
+
+.reading-paper-noise {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.4'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+  mix-blend-mode: multiply;
+}
+
+.dark .reading-paper-noise {
+  mix-blend-mode: soft-light;
+  opacity: 0.25;
+}
+
+/* Typography tuned for long Chinese reading */
+.reading-prose {
+  --tw-prose-body: #3f3a34;
+  --tw-prose-headings: #1c1917;
+  --tw-prose-lead: #57534e;
+  --tw-prose-links: #9a3412;
+  --tw-prose-bold: #1c1917;
+  --tw-prose-counters: #a8a29e;
+  --tw-prose-bullets: #d6d3d1;
+  --tw-prose-hr: rgba(68, 40, 18, 0.12);
+  --tw-prose-quotes: #44403c;
+  --tw-prose-quote-borders: #d6a56a;
+  --tw-prose-captions: #78716c;
+  --tw-prose-code: #9a3412;
+  --tw-prose-pre-code: #f5f5f4;
+  --tw-prose-pre-bg: #1c1917;
+  --tw-prose-th-borders: rgba(68, 40, 18, 0.12);
+  --tw-prose-td-borders: rgba(68, 40, 18, 0.08);
+  font-size: 1.05rem;
+  line-height: 1.9;
+  letter-spacing: 0.01em;
+}
+
+.dark .reading-prose {
+  --tw-prose-body: #c4c0b8;
+  --tw-prose-headings: #f5f2eb;
+  --tw-prose-lead: #a8a29e;
+  --tw-prose-links: #fbbf24;
+  --tw-prose-bold: #f5f2eb;
+  --tw-prose-counters: #78716c;
+  --tw-prose-bullets: #57534e;
+  --tw-prose-hr: rgba(255, 255, 255, 0.1);
+  --tw-prose-quotes: #d6d3d1;
+  --tw-prose-quote-borders: #d97706;
+  --tw-prose-captions: #a8a29e;
+  --tw-prose-code: #fbbf24;
+  --tw-prose-pre-code: #e7e5e4;
+  --tw-prose-pre-bg: #0a0b10;
+  --tw-prose-th-borders: rgba(255, 255, 255, 0.1);
+  --tw-prose-td-borders: rgba(255, 255, 255, 0.06);
+}
+
+.reading-prose :where(h1, h2, h3, h4) {
+  font-family: var(--font-serif), "Noto Serif SC", serif;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  scroll-margin-top: 5rem;
+}
+
+.reading-prose :where(h2) {
+  margin-top: 2.4em;
+  padding-bottom: 0.35em;
+  border-bottom: 1px solid rgba(68, 40, 18, 0.08);
+}
+
+.reading-prose :where(h3) {
+  margin-top: 1.8em;
+}
+
+.reading-prose :where(p) {
+  margin-top: 1.15em;
+  margin-bottom: 1.15em;
+}
+
+.reading-prose :where(a) {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: color 0.2s ease, text-decoration-color 0.2s ease;
+}
+
+.reading-prose :where(a:hover) {
+  color: #c2410c;
+}
+
+.reading-prose :where(blockquote) {
+  font-style: normal;
+  border-left-width: 3px;
+  background: linear-gradient(90deg, rgba(217, 119, 6, 0.06), transparent 70%);
+  padding: 0.85em 1.1em;
+  border-radius: 0 0.75rem 0.75rem 0;
+}
+
+.reading-prose :where(code) {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.88em;
+  font-weight: 500;
+  background: rgba(154, 52, 18, 0.07);
+  padding: 0.15em 0.4em;
+  border-radius: 0.35rem;
+}
+
+.reading-prose :where(code)::before,
+.reading-prose :where(code)::after {
+  content: none;
+}
+
+.reading-prose :where(pre) {
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 1rem;
+  box-shadow: 0 16px 40px -24px rgba(0, 0, 0, 0.45);
+}
+
+.reading-prose :where(pre code) {
+  background: transparent;
+  padding: 0;
+  font-size: 0.86em;
+  color: inherit;
+}
+
+.reading-prose :where(hr) {
+  border: none;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(68, 40, 18, 0.18), transparent);
+}
+
+.reading-prose :where(ul > li)::marker,
+.reading-prose :where(ol > li)::marker {
+  color: #b45309;
+}
+
+.reading-prose :where(img) {
+  border-radius: 1rem;
+  border: 1px solid rgba(68, 40, 18, 0.08);
+  box-shadow: 0 18px 40px -24px rgba(68, 40, 18, 0.35);
+}
+
+.reading-prose :where(table) {
+  font-size: 0.95em;
+}
+
+.reading-prose :where(th) {
+  background: rgba(68, 40, 18, 0.04);
+}
+
+/* mark / highlight from markdown ==text== if rendered */
+.reading-prose :where(mark) {
+  background: linear-gradient(120deg, rgba(251, 191, 36, 0.35), rgba(251, 191, 36, 0.15));
+  color: inherit;
+  padding: 0.05em 0.2em;
+  border-radius: 0.2em;
 }

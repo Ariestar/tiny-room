@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ThemeProvider } from "next-themes";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { LenisProvider } from "@/components/animation/lenis-provider";
+import { Providers } from "@/components/providers";
 import "@/styles/globals.css";
 
 const sans = Inter({
@@ -24,7 +25,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 		<html lang="zh-CN" suppressHydrationWarning>
 			<body className={`${sans.variable} ${mono.variable} antialiased`}>
 				<ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-					<LenisProvider>{children}</LenisProvider>
+					<LenisProvider>
+						<Providers>{children}</Providers>
+					</LenisProvider>
 				</ThemeProvider>
 			</body>
 		</html>

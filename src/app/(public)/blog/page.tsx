@@ -1,36 +1,28 @@
-import Link from "next/link";
+import { Noto_Serif_SC } from "next/font/google";
 import { getPublishedPosts } from "@/lib/content";
-import { formatDate } from "@/lib/utils/format";
-import { ScrollReveal } from "@/components/animation";
+import { RiverScroll } from "@/components/river/river-scroll";
 
-export const metadata = { title: "博客" };
+const serif = Noto_Serif_SC({
+	weight: ["400", "600", "700"],
+	subsets: ["latin"],
+	variable: "--font-serif",
+	display: "swap",
+});
+
+export const metadata = { title: "Notes" };
 
 export default function BlogPage() {
-	const posts = getPublishedPosts();
+	const posts = getPublishedPosts().map((p) => ({
+		slug: p.slug,
+		title: p.title,
+		permalink: p.permalink,
+		created: p.created,
+		tags: p.tags,
+	}));
 
 	return (
-		<main className="mx-auto max-w-2xl px-6 py-16">
-			<ScrollReveal>
-				<h1 className="text-3xl font-bold tracking-tight">博客</h1>
-				<p className="mt-2 text-muted-foreground">记录想法和技术笔记。</p>
-			</ScrollReveal>
-			<ul className="mt-10 space-y-8">
-				{posts.map((post, i) => (
-					<ScrollReveal key={post.slug} delay={i * 0.05}>
-						<Link href={post.permalink} className="group block">
-							<h2 className="text-lg font-medium group-hover:text-primary transition-colors">
-								{post.title}
-							</h2>
-							<div className="mt-1 flex items-center gap-3 text-sm text-muted-foreground">
-								{post.created && <time>{formatDate(post.created)}</time>}
-								{post.tags.length > 0 && (
-									<span>{post.tags.join(", ")}</span>
-								)}
-							</div>
-						</Link>
-					</ScrollReveal>
-				))}
-			</ul>
-		</main>
+		<div className={serif.variable}>
+			<RiverScroll posts={posts} />
+		</div>
 	);
 }

@@ -10,8 +10,22 @@ export function getPublishedPosts() {
 		});
 }
 
+function normalizeSlug(slug: string) {
+	try {
+		return decodeURIComponent(slug);
+	} catch {
+		return slug;
+	}
+}
+
 export function getPostBySlug(slug: string) {
-	return posts.find((p) => p.slug === slug);
+	const raw = slug;
+	const decoded = normalizeSlug(slug);
+	const encoded = encodeURIComponent(decoded);
+
+	return posts.find(
+		(p) => p.slug === raw || p.slug === decoded || p.slug === encoded || normalizeSlug(p.slug) === decoded,
+	);
 }
 
 export function getAllTags() {
