@@ -54,6 +54,7 @@ export function HotkeyProvider({ children }: { children: ReactNode }) {
 
 	const [open, setOpen] = useState(false);
 	const handlers = useRef(new Map<string, Handler>());
+	const scrollRef = useRef<HTMLDivElement | null>(null);
 	// chord: "g" then second key
 	const chordRef = useRef<string | null>(null);
 	const chordTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -82,6 +83,7 @@ export function HotkeyProvider({ children }: { children: ReactNode }) {
 			// Always allow overlay toggle / close
 			if (e.key === "?" || (e.key === "/" && e.ctrlKey)) {
 				e.preventDefault();
+				e.stopImmediatePropagation();
 				setOpen((v) => !v);
 				clearChord();
 				return;
@@ -89,6 +91,7 @@ export function HotkeyProvider({ children }: { children: ReactNode }) {
 			if (e.key === "Escape") {
 				if (open) {
 					e.preventDefault();
+					e.stopImmediatePropagation();
 					setOpen(false);
 					return;
 				}
@@ -101,7 +104,12 @@ export function HotkeyProvider({ children }: { children: ReactNode }) {
 				return;
 			}
 
-			if (open) return; // don't fire other shortcuts while overlay open
+			if (open) {
+				// Panel is up: swallow all other keys so page handlers never see them
+				e.preventDefault();
+				e.stopImmediatePropagation();
+				return;
+			}
 
 			const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
 
@@ -166,8 +174,9 @@ export function HotkeyProvider({ children }: { children: ReactNode }) {
 			if (raw) raw(e);
 		};
 
-		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
+		// Capture so we run before page window listeners (river, etc.)
+		window.addEventListener("keydown", onKey, true);
+		return () => window.removeEventListener("keydown", onKey, true);
 	}, [open, scope, router, resolvedTheme, setTheme, clearChord]);
 
 	// Close overlay on route change
@@ -175,6 +184,64 @@ export function HotkeyProvider({ children }: { children: ReactNode }) {
 		setOpen(false);
 		clearChord();
 	}, [pathname, clearChord]);
+
+	// While open: swallow background input so window-level page handlers
+	// (river wheel/drag, etc.) never see events. Listen on document bubble
+	// so target handlers (buttons, panel scroll) still run first.
+	useEffect(() => {
+		if (!open) return;
+
+		const stopToWindow = (e: Event) => {
+			e.stopPropagation();
+		};
+
+		const stopScrollBleed = (e: Event) => {
+			e.stopPropagation();
+			const target = e.target;
+			if (target instanceof Node && scrollRef.current?.contains(target)) {
+				// panel list may scroll; still keep it off the river
+				return;
+			}
+			e.preventDefault();
+		};
+
+		const wheelOpts: AddEventListenerOptions = { passive: false };
+		document.addEventListener("wheel", stopScrollBleed, wheelOpts);
+		document.addEventListener("touchmove", stopScrollBleed, wheelOpts);
+		document.addEventListener("pointerdown", stopToWindow);
+		document.addEventListener("pointermove", stopToWindow);
+		document.addEventListener("pointerup", stopToWindow);
+		document.addEventListener("mousedown", stopToWindow);
+		document.addEventListener("mousemove", stopToWindow);
+		document.addEventListener("mouseup", stopToWindow);
+		document.addEventListener("touchstart", stopToWindow);
+		document.addEventListener("contextmenu", stopToWindow);
+		document.addEventListener("dragstart", stopToWindow);
+
+		const prevOverflow = document.body.style.overflow;
+		const prevPaddingRight = document.body.style.paddingRight;
+		const scrollbar = window.innerWidth - document.documentElement.clientWidth;
+		document.body.style.overflow = "hidden";
+		if (scrollbar > 0) {
+			document.body.style.paddingRight = `${scrollbar}px`;
+		}
+
+		return () => {
+			document.removeEventListener("wheel", stopScrollBleed, wheelOpts);
+			document.removeEventListener("touchmove", stopScrollBleed, wheelOpts);
+			document.removeEventListener("pointerdown", stopToWindow);
+			document.removeEventListener("pointermove", stopToWindow);
+			document.removeEventListener("pointerup", stopToWindow);
+			document.removeEventListener("mousedown", stopToWindow);
+			document.removeEventListener("mousemove", stopToWindow);
+			document.removeEventListener("mouseup", stopToWindow);
+			document.removeEventListener("touchstart", stopToWindow);
+			document.removeEventListener("contextmenu", stopToWindow);
+			document.removeEventListener("dragstart", stopToWindow);
+			document.body.style.overflow = prevOverflow;
+			document.body.style.paddingRight = prevPaddingRight;
+		};
+	}, [open]);
 
 	const value = useMemo(
 		() => ({ open, setOpen, toggle, scope, register }),
@@ -225,7 +292,10 @@ export function HotkeyProvider({ children }: { children: ReactNode }) {
 							</button>
 						</div>
 
-						<div className="max-h-[min(70vh,520px)] space-y-6 overflow-y-auto px-5 py-5">
+						<div
+							ref={scrollRef}
+							className="max-h-[min(70vh,520px)] space-y-6 overflow-y-auto px-5 py-5"
+						>
 							{groups.map(([group, items]) => (
 								<section key={group}>
 									<div className="mb-2.5 font-mono text-[10px] uppercase tracking-[0.24em] text-muted-foreground">

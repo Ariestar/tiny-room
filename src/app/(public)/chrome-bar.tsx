@@ -5,7 +5,11 @@ import { usePathname } from "next/navigation";
 
 export function ChromeBar() {
 	const pathname = usePathname();
-	const immersive = pathname === "/blog" || pathname.startsWith("/blog/");
+	const immersive =
+			pathname === "/blog" ||
+			pathname.startsWith("/blog/") ||
+			pathname === "/gallery" ||
+			pathname.startsWith("/gallery/");
 
 	if (immersive) return null;
 

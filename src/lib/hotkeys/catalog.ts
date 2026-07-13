@@ -158,6 +158,40 @@ export const HOTKEY_CATALOG: HotkeyCommand[] = [
 		group: "阅读",
 		when: "post",
 	},
+
+	// gallery darkroom
+	{
+		id: "gallery.prev",
+		label: "上一格",
+		keys: ["←"],
+		scope: "gallery",
+		group: "暗房",
+		when: "gallery",
+	},
+	{
+		id: "gallery.next",
+		label: "下一格",
+		keys: ["→"],
+		scope: "gallery",
+		group: "暗房",
+		when: "gallery",
+	},
+	{
+		id: "gallery.develop",
+		label: "显影上色",
+		keys: ["Space"],
+		scope: "gallery",
+		group: "暗房",
+		when: "gallery",
+	},
+	{
+		id: "gallery.ends",
+		label: "首格 / 末格",
+		keys: ["Home", "End"],
+		scope: "gallery",
+		group: "暗房",
+		when: "gallery",
+	},
 ];
 
 export function scopeFromPath(pathname: string): HotkeyScope {
