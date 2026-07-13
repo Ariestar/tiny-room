@@ -174,6 +174,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 	const goToNoteRef = useRef<(i: number, opts?: { burst?: number }) => void>(() => {});
 	const fitAllRef = useRef<() => void>(() => {});
 	const fitYearRef = useRef<(year?: string) => void>(() => {});
+	const fitZoomFloorRef = useRef(0.2);
 	const camTweenRef = useRef<gsap.core.Tween | null>(null);
 	const stepBurstRef = useRef({ dir: 0, count: 0, lastAt: 0 });
 	const hotkeys = useHotkeysOptional();
@@ -384,10 +385,14 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 			};
 		};
 
-		const applyFit = (fromIdx: number, toIdx: number) => {
+		const applyFit = (fromIdx: number, toIdx: number, opts?: { setFloor?: boolean }) => {
 			velocity.current = 0;
 			killCamTween();
 			const { z, arc } = computeFit(fromIdx, toIdx);
+			// Global fit defines the minimum allowed zoom — never smaller than "1 / 全部"
+			if (opts?.setFloor || (fromIdx === 0 && toIdx >= arcs.length - 1)) {
+				fitZoomFloorRef.current = z;
+			}
 			camTweenRef.current = gsap.to([camTarget, camCur], {
 				current: arc,
 				duration: 0.55,
@@ -395,7 +400,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 				overwrite: true,
 			});
 			gsap.to([zoomTargetRef, zoomRef], {
-				current: z,
+				current: Math.max(z, fitZoomFloorRef.current),
 				duration: 0.55,
 				ease: "power3.inOut",
 				overwrite: true,
@@ -421,7 +426,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 
 		const fitAll = () => {
 			if (!arcs.length) return;
-			applyFit(0, arcs.length - 1);
+			applyFit(0, arcs.length - 1, { setFloor: true });
 		};
 		fitAllRef.current = fitAll;
 
@@ -453,22 +458,31 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 		camTarget.current = arcs[startIdx] ?? cl.total * 0.55;
 		camCur.current = camTarget.current;
 
-		const particles = Array.from({ length: 16 }, () => ({
+		const particles = Array.from({ length: 28 }, () => ({
 			arc: Math.random() * cl.total,
-			lat: (Math.random() * 2 - 1) * 0.85,
-			speed: 28 + Math.random() * 55,
-			r: 0.7 + Math.random() * 1.8,
-			a: 0.25 + Math.random() * 0.4,
+			lat: (Math.random() * 2 - 1) * 0.82,
+			speed: 22 + Math.random() * 48,
+			r: 0.6 + Math.random() * 1.6,
+			a: 0.22 + Math.random() * 0.38,
 			phase: Math.random() * Math.PI * 2,
 		}));
 
-		const stones = Array.from({ length: 10 }, (_, i) => ({
-			arc: ((i + 0.3) / 22) * cl.total,
+		// Soft bank marks — rhythm ticks, not clutter
+		const bankMarks = Array.from({ length: 36 }, (_, i) => ({
+			arc: ((i + 0.4) / 36) * cl.total,
 			side: i % 2 === 0 ? 1 : -1,
-			offset: 1.08 + (i % 5) * 0.08,
-			r: 2.2 + (i % 4),
-			jitter: i * 0.7,
+			len: 8 + (i % 5) * 2.2,
+			phase: i * 0.37,
 		}));
+
+		// Seed global zoom floor from full-note fit once viewport is known
+		const refreshZoomFloor = () => {
+			if (!arcs.length) return;
+			const { z } = computeFit(0, arcs.length - 1);
+			fitZoomFloorRef.current = z;
+			if (zoomTargetRef.current < z) zoomTargetRef.current = z;
+			if (zoomRef.current < z) zoomRef.current = z;
+		};
 
 		const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
 		let W = 0;
@@ -531,6 +545,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 			canvas.style.width = `${W}px`;
 			canvas.style.height = `${H}px`;
 			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			refreshZoomFloor();
 		};
 		resize();
 
@@ -682,6 +697,24 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 			strokeSideSoft(n, 1, 1, rgba(blendLit, isDark ? 0.1 : 0.12), 10);
 			strokeSideSoft(n, -1, 1, rgba(blendLit, isDark ? 0.1 : 0.12), 10);
 
+			// Secondary flow ribbon — denser current reading
+			ctx.beginPath();
+			for (let i = 0; i < n; i++) {
+				const nx = -sdy[i];
+				const ny = sdx[i];
+				const lat = -0.22 + 0.06 * Math.sin(sarc[i] * 0.01 - time * 1.2);
+				const x = sx[i] + nx * shw[i] * lat;
+				const y = sy[i] + ny * shw[i] * lat;
+				if (i === 0) ctx.moveTo(x, y);
+				else ctx.lineTo(x, y);
+			}
+			ctx.strokeStyle = rgba(blendFoam, isDark ? 0.1 : 0.12);
+			ctx.lineWidth = 1.2;
+			ctx.setLineDash([4, 10]);
+			ctx.lineDashOffset = time * 18;
+			ctx.stroke();
+			ctx.setLineDash([]);
+
 			// Quiet dashed center filament
 			ctx.beginPath();
 			for (let i = 0; i < n; i++) {
@@ -775,19 +808,24 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 
 			const cull = (Math.hypot(W, H) * 0.75) / Math.max(0.5, z);
 
-			if (z > 0.45) {
-				for (const st of stones) {
-					const p = pointAtArc(st.arc, cl);
-					const hw = halfWidthAt(st.arc);
+			if (z > 0.35) {
+				for (const mk of bankMarks) {
+					const p = pointAtArc(mk.arc, cl);
+					const hw = halfWidthAt(mk.arc);
 					const nx = -p.dy;
 					const ny = p.dx;
-					const wx = p.x + nx * hw * st.offset * st.side;
-					const wy = p.y + ny * hw * st.offset * st.side;
-					if (Math.abs(wx - camPt.x) > cull || Math.abs(wy - camPt.y) > cull) continue;
+					const edge = hw + 6 + Math.sin(time * 0.6 + mk.phase) * 2;
+					const x0 = p.x + nx * edge * mk.side;
+					const y0 = p.y + ny * edge * mk.side;
+					if (Math.abs(x0 - camPt.x) > cull || Math.abs(y0 - camPt.y) > cull) continue;
+					const x1 = p.x + nx * (edge + mk.len) * mk.side;
+					const y1 = p.y + ny * (edge + mk.len) * mk.side;
 					ctx.beginPath();
-					ctx.ellipse(wx, wy, st.r * 1.25, st.r * 0.7, st.jitter, 0, Math.PI * 2);
-					ctx.fillStyle = rgba(lerp3(blendBank, blendMid, 0.2), 0.8);
-					ctx.fill();
+					ctx.moveTo(x0, y0);
+					ctx.lineTo(x1, y1);
+					ctx.strokeStyle = rgba(blendFoam, darkRef.current ? 0.14 : 0.16);
+					ctx.lineWidth = 1;
+					ctx.stroke();
 				}
 			}
 
@@ -1030,12 +1068,12 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 		render();
 
 		// ---- input ----
-		const Z_MIN = 0.05;
-		const Z_MAX = 2.2;
-		const setZoom = (v: number) => {
-			zoomTargetRef.current = Math.min(Z_MAX, Math.max(Z_MIN, v));
-		};
-		const zoomBy = (factor: number) => setZoom(zoomTargetRef.current * factor);
+			const Z_MAX = 2.2;
+			const setZoom = (v: number) => {
+				const floor = fitZoomFloorRef.current || 0.2;
+				zoomTargetRef.current = Math.min(Z_MAX, Math.max(floor, v));
+			};
+			const zoomBy = (factor: number) => setZoom(zoomTargetRef.current * factor);
 
 		const nearestNoteIndex = () => {
 			const list = arcsRef.current;
