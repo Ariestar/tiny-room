@@ -619,36 +619,32 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 			if (n < 2) return;
 			const isDark = darkRef.current;
 
-			// 1. Atmospheric halo — expanding shells with falling alpha = feathered shore
+			// Ink-wash aura: few soft shells, no hard bank mass
 			const halo = isDark
 				? [
-						[96, 0.05],
-						[52, 0.1],
-						[24, 0.15],
+						[110, 0.035],
+						[58, 0.07],
+						[22, 0.12],
 					]
 				: [
-						[88, 0.06],
-						[48, 0.11],
-						[22, 0.15],
+						[100, 0.04],
+						[52, 0.08],
+						[20, 0.12],
 					];
 			for (const [pad, a] of halo) {
 				fillRibbon(n, pad as number, rgba(blendGlow, a as number));
 			}
 
-			// 2. Wet shore veil (translucent — no solid cliff bank)
-			fillRibbon(n, 18, rgba(lerp3(blendBank, blendMid, 0.45), isDark ? 0.28 : 0.22));
-			fillRibbon(n, 10, rgba(lerp3(blendBank, blendMid, 0.55), isDark ? 0.22 : 0.18));
+			// Glass water — outer sheen then dense core
+			fillRibbon(n, 8, rgba(blendMid, isDark ? 0.28 : 0.22));
+			fillRibbon(n, 0, rgba(blendMid, isDark ? 0.78 : 0.7));
 
-			// 3. Main water body — slightly oversized so edge softens into shore
-			fillRibbon(n, 4, rgba(blendMid, isDark ? 0.55 : 0.5));
-			fillRibbon(n, 0, rgba(blendMid, isDark ? 0.92 : 0.88));
-
-			// 4. Deep channel
+			// Deep channel
 			ctx.beginPath();
 			for (let i = 0; i < n; i++) {
 				const nx = -sdy[i];
 				const ny = sdx[i];
-				const w = shw[i] * 0.68;
+				const w = shw[i] * 0.62;
 				const x = sx[i] + nx * w;
 				const y = sy[i] + ny * w;
 				if (i === 0) ctx.moveTo(x, y);
@@ -657,64 +653,47 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 			for (let i = n - 1; i >= 0; i--) {
 				const nx = -sdy[i];
 				const ny = sdx[i];
-				const w = shw[i] * 0.68;
+				const w = shw[i] * 0.62;
 				ctx.lineTo(sx[i] - nx * w, sy[i] - ny * w);
 			}
 			ctx.closePath();
-			ctx.fillStyle = rgba(blendDeep, isDark ? 0.85 : 0.75);
+			ctx.fillStyle = rgba(blendDeep, isDark ? 0.78 : 0.62);
 			ctx.fill();
 
-			// 5. Luminous inner current
+			// Moving specular — thin, bright, slightly off-center
 			ctx.beginPath();
 			for (let i = 0; i < n; i++) {
 				const nx = -sdy[i];
 				const ny = sdx[i];
-				const w = shw[i] * 0.34;
-				const x = sx[i] + nx * w;
-				const y = sy[i] + ny * w;
+				const wobble = Math.sin(sarc[i] * 0.016 - time * 1.7) * shw[i] * 0.1;
+				const bias = shw[i] * 0.08;
+				const x = sx[i] + nx * (wobble + bias);
+				const y = sy[i] + ny * (wobble + bias);
 				if (i === 0) ctx.moveTo(x, y);
 				else ctx.lineTo(x, y);
 			}
-			for (let i = n - 1; i >= 0; i--) {
-				const nx = -sdy[i];
-				const ny = sdx[i];
-				const w = shw[i] * 0.34;
-				ctx.lineTo(sx[i] - nx * w, sy[i] - ny * w);
-			}
-			ctx.closePath();
-			ctx.fillStyle = rgba(blendMid, 0.4);
-			ctx.fill();
-
-			// 6. Specular filament — single stroke
-			ctx.beginPath();
-			for (let i = 0; i < n; i++) {
-				const nx = -sdy[i];
-				const ny = sdx[i];
-				const wobble = Math.sin(sarc[i] * 0.018 - time * 2.0) * shw[i] * 0.12;
-				const x = sx[i] + nx * wobble;
-				const y = sy[i] + ny * wobble;
-				if (i === 0) ctx.moveTo(x, y);
-				else ctx.lineTo(x, y);
-			}
-			ctx.strokeStyle = rgba(blendLit, isDark ? 0.3 : 0.34);
-			ctx.lineWidth = 7;
+			ctx.strokeStyle = rgba(blendFoam, isDark ? 0.38 : 0.42);
+			ctx.lineWidth = 2.2;
 			ctx.lineCap = "round";
 			ctx.lineJoin = "round";
 			ctx.stroke();
 
-			// 7. One soft caustic pair (was four strokes)
-			strokeSideSoft(n, 1, 0, rgba(blendFoam, isDark ? 0.12 : 0.14), 8);
-			strokeSideSoft(n, -1, 0, rgba(blendFoam, isDark ? 0.12 : 0.14), 8);
+			// Soft bank lips
+			strokeSideSoft(n, 1, 1, rgba(blendLit, isDark ? 0.1 : 0.12), 10);
+			strokeSideSoft(n, -1, 1, rgba(blendLit, isDark ? 0.1 : 0.12), 10);
 
-			// 8. Center spine
+			// Quiet dashed center filament
 			ctx.beginPath();
 			for (let i = 0; i < n; i++) {
 				if (i === 0) ctx.moveTo(sx[i], sy[i]);
 				else ctx.lineTo(sx[i], sy[i]);
 			}
-			ctx.strokeStyle = rgba(blendFoam, isDark ? 0.2 : 0.26);
+			ctx.strokeStyle = rgba(blendFoam, isDark ? 0.16 : 0.2);
 			ctx.lineWidth = 1;
+			ctx.setLineDash([10, 14]);
+			ctx.lineDashOffset = -time * 28;
 			ctx.stroke();
+			ctx.setLineDash([]);
 		};
 
 		const applyChromeTheme = (lit: [number, number, number]) => {
@@ -777,10 +756,16 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 			setScreenTransform();
 			ctx.fillStyle = rgba(blendVoid, 1);
 			ctx.fillRect(0, 0, W, H);
-			const wash = ctx.createRadialGradient(W * 0.5, H * 0.55, 40, W * 0.5, H * 0.5, Math.max(W, H) * 0.55);
-			wash.addColorStop(0, rgba(blendGlow, darkRef.current ? 0.12 : 0.1));
+			const wash = ctx.createRadialGradient(W * 0.5, H * 0.52, 30, W * 0.5, H * 0.5, Math.max(W, H) * 0.62);
+			wash.addColorStop(0, rgba(blendGlow, darkRef.current ? 0.14 : 0.1));
+			wash.addColorStop(0.55, rgba(blendDeep, darkRef.current ? 0.05 : 0.03));
 			wash.addColorStop(1, "rgba(0,0,0,0)");
 			ctx.fillStyle = wash;
+			ctx.fillRect(0, 0, W, H);
+			const rim = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.2, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
+			rim.addColorStop(0, "rgba(0,0,0,0)");
+			rim.addColorStop(1, darkRef.current ? "rgba(0,0,0,0.28)" : "rgba(40,24,12,0.08)");
+			ctx.fillStyle = rim;
 			ctx.fillRect(0, 0, W, H);
 
 			// 2) world layer under ONE camera transform
@@ -813,21 +798,43 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 				const nx = -p.dy;
 				const ny = p.dx;
 				const th = adaptTheme(YEAR_THEME[ym.year] ?? FALLBACK, darkRef.current);
+				const x1 = p.x + nx * (hw + 18);
+				const y1 = p.y + ny * (hw + 18);
+				const x2 = p.x - nx * (hw + 18);
+				const y2 = p.y - ny * (hw + 18);
+
+				const gate = ctx.createLinearGradient(x1, y1, x2, y2);
+				gate.addColorStop(0, "rgba(0,0,0,0)");
+				gate.addColorStop(0.2, rgba(th.lit, 0.25));
+				gate.addColorStop(0.5, rgba(th.foam, 0.7));
+				gate.addColorStop(0.8, rgba(th.lit, 0.25));
+				gate.addColorStop(1, "rgba(0,0,0,0)");
 				ctx.beginPath();
-				ctx.moveTo(p.x + nx * (hw + 24), p.y + ny * (hw + 24));
-				ctx.lineTo(p.x - nx * (hw + 24), p.y - ny * (hw + 24));
-				ctx.strokeStyle = rgba(th.foam, darkRef.current ? 0.7 : 0.85);
-				ctx.lineWidth = 2.5;
+				ctx.moveTo(x1, y1);
+				ctx.lineTo(x2, y2);
+				ctx.strokeStyle = gate;
+				ctx.lineWidth = 1.5;
 				ctx.stroke();
 
+				for (const [cx, cy] of [
+					[x1, y1],
+					[x2, y2],
+				] as const) {
+					ctx.save();
+					ctx.translate(cx, cy);
+					ctx.rotate(Math.PI / 4);
+					ctx.fillStyle = rgba(th.foam, 0.75);
+					ctx.fillRect(-2.2, -2.2, 4.4, 4.4);
+					ctx.restore();
+				}
+
 				ctx.save();
-				ctx.translate(p.x + nx * (hw + 64), p.y + ny * (hw + 64));
+				ctx.translate(p.x + nx * (hw + 58), p.y + ny * (hw + 58));
 				ctx.rotate(Math.atan2(p.dy, p.dx));
-				// counter-scale labels so they stay readable
 				const ts = 1 / z;
 				ctx.scale(ts, ts);
-				ctx.font = "700 20px ui-monospace, SFMono-Regular, Menlo, monospace";
-				ctx.fillStyle = rgba(th.lit, darkRef.current ? 0.88 : 0.9);
+				ctx.font = "600 15px ui-monospace, SFMono-Regular, Menlo, monospace";
+				ctx.fillStyle = rgba(th.lit, darkRef.current ? 0.78 : 0.82);
 				ctx.textAlign = "center";
 				ctx.fillText(ym.year, 0, 0);
 				ctx.restore();
@@ -855,13 +862,12 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 				if (Math.abs(p.x - camPt.x) > cull || Math.abs(p.y - camPt.y) > cull) continue;
 				const near = Math.abs(arcs[i] - camCur.current) < cl.total * 0.045;
 				const th = solidThemeAt(arcs[i]);
-				const core = near ? 3.6 : 2.6;
+				const pulse = 0.6 + 0.4 * Math.sin(time * 2.0 + i * 0.65);
 
-				if (z > 0.45 && near) {
-					const pulse = 0.55 + 0.45 * Math.sin(time * 2.2 + i * 0.7);
-					const rad = 28;
+				if (z > 0.4) {
+					const rad = near ? 26 : 14;
 					const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad);
-					g.addColorStop(0, rgba(th.foam, 0.35 * pulse));
+					g.addColorStop(0, rgba(th.foam, (near ? 0.32 : 0.16) * pulse));
 					g.addColorStop(1, "rgba(0,0,0,0)");
 					ctx.fillStyle = g;
 					ctx.beginPath();
@@ -869,16 +875,17 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 					ctx.fill();
 				}
 
-				ctx.beginPath();
-				ctx.arc(p.x, p.y, core, 0, Math.PI * 2);
+				// diamond core
+				const s = near ? 3.4 : 2.3;
+				ctx.save();
+				ctx.translate(p.x, p.y);
+				ctx.rotate(Math.PI / 4);
 				ctx.fillStyle = rgba(th.foam, 0.98);
-				ctx.fill();
-
-				ctx.beginPath();
-				ctx.arc(p.x, p.y, near ? 7.5 : 5, 0, Math.PI * 2);
-				ctx.strokeStyle = rgba(th.lit, near ? 0.7 : 0.35);
-				ctx.lineWidth = 1.1;
-				ctx.stroke();
+				ctx.fillRect(-s, -s, s * 2, s * 2);
+				ctx.strokeStyle = rgba(th.lit, near ? 0.75 : 0.4);
+				ctx.lineWidth = 1;
+				ctx.strokeRect(-s * 1.7, -s * 1.7, s * 3.4, s * 3.4);
+				ctx.restore();
 			}
 
 			const ig = igniteRef.current;

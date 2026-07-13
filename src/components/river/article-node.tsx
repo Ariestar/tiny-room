@@ -53,11 +53,11 @@ export const ArticleNode = forwardRef<HTMLButtonElement, Props>(function Article
 			<span className="absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full" />
 
 			<div
-				className={`pointer-events-none absolute bottom-full left-1/2 mb-3 w-max max-w-[180px] -translate-x-1/2 border border-border bg-background/85 px-2.5 py-1.5 text-center text-foreground shadow-[0_12px_32px_rgba(0,0,0,0.16)] backdrop-blur-md transition-all duration-200 dark:border-white/10 dark:bg-[#0b1020]/80 dark:text-stone-50 dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)] ${
+				className={`pointer-events-none absolute bottom-full left-1/2 mb-3 w-max max-w-[190px] -translate-x-1/2 border px-2.5 py-1.5 text-center backdrop-blur-md transition-all duration-200 ${
 					show ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0"
-				}`}
+				} border-stone-900/10 bg-white/80 text-stone-900 shadow-[0_10px_28px_rgba(28,25,23,0.12)] dark:border-white/10 dark:bg-[#0b1020]/78 dark:text-stone-50 dark:shadow-[0_12px_32px_rgba(0,0,0,0.42)]`}
 			>
-				<div className="font-serif text-[12px] leading-snug">{post.title}</div>
+				<div className="font-serif text-[12px] leading-snug tracking-wide">{post.title}</div>
 			</div>
 		</button>
 	);
