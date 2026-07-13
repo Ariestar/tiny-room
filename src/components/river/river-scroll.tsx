@@ -302,28 +302,66 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 			camTweenRef.current = null;
 		};
 
-		/** True world AABB of note beads + river half-width padding */
-		const computeFitZoom = () => {
-			if (!arcs.length) return 1;
-			let minX = Infinity;
-			let maxX = -Infinity;
-			let minY = Infinity;
-			let maxY = -Infinity;
+		/**
+		 * Exact fit for path-constrained camera:
+		 *   screen = (world - cam(arc)) * z + center
+		 * Pick cam at note midspan, then
+		 *   z = min(halfViewport / |worldOffset|) over required points.
+		 */
+		const computeFit = () => {
+			const vw = W || window.innerWidth;
+			const vh = H || window.innerHeight;
+			if (!arcs.length || vw < 2 || vh < 2) {
+				return { z: 1, arc: camTarget.current };
+			}
+
+			const aFirst = arcs[0];
+			const aLast = arcs[arcs.length - 1];
+			const camArc = (aFirst + aLast) / 2;
+			const cam = pointAtArc(camArc, cl);
+
+			let maxDx = 0;
+			let maxDy = 0;
+			const consider = (wx: number, wy: number, pad = 0) => {
+				maxDx = Math.max(maxDx, Math.abs(wx - cam.x) + pad);
+				maxDy = Math.max(maxDy, Math.abs(wy - cam.y) + pad);
+			};
+
 			for (const a of arcs) {
 				const p = pointAtArc(a, cl);
 				const hw = halfWidthAt(a);
-				minX = Math.min(minX, p.x - hw);
-				maxX = Math.max(maxX, p.x + hw);
-				minY = Math.min(minY, p.y - hw);
-				maxY = Math.max(maxY, p.y + hw);
+				const nx = -p.dy;
+				const ny = p.dx;
+				// bead + title label headroom
+				consider(p.x, p.y, 56);
+				consider(p.x + nx * hw, p.y + ny * hw, 28);
+				consider(p.x - nx * hw, p.y - ny * hw, 28);
 			}
-			const pad = 200;
-			const worldW = maxX - minX + pad * 2;
-			const worldH = maxY - minY + pad * 2;
-			const vw = (typeof W !== "undefined" && W ? W : window.innerWidth) * 0.86;
-			const vh = (typeof H !== "undefined" && H ? H : window.innerHeight) * 0.7;
-			const z = Math.min(vw / Math.max(1, worldW), vh / Math.max(1, worldH));
-			return Math.min(1.15, Math.max(0.2, z));
+
+			// dense river samples between first and last note
+			const steps = Math.max(32, arcs.length * 6);
+			const span = Math.max(1, aLast - aFirst);
+			for (let i = 0; i <= steps; i++) {
+				const a = aFirst + (span * i) / steps;
+				const p = pointAtArc(a, cl);
+				const hw = halfWidthAt(a);
+				const nx = -p.dy;
+				const ny = p.dx;
+				consider(p.x + nx * hw, p.y + ny * hw, 20);
+				consider(p.x - nx * hw, p.y - ny * hw, 20);
+				// soft halo extends past bank
+				consider(p.x + nx * (hw + 48), p.y + ny * (hw + 48), 8);
+				consider(p.x - nx * (hw + 48), p.y - ny * (hw + 48), 8);
+			}
+
+			// HUD margins: top chrome / right year rail / bottom timeline
+			const halfW = vw * 0.4;
+			const halfH = vh * 0.36;
+			const z = Math.min(halfW / Math.max(1, maxDx), halfH / Math.max(1, maxDy));
+			return {
+				z: Math.min(1.2, Math.max(0.1, z)),
+				arc: camArc,
+			};
 		};
 
 		const goToNote = (index: number) => {
@@ -344,10 +382,9 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 			if (!arcs.length) return;
 			velocity.current = 0;
 			killCamTween();
-			const z = computeFitZoom();
-			const mid = (arcs[0] + arcs[arcs.length - 1]) / 2;
+			const { z, arc } = computeFit();
 			camTweenRef.current = gsap.to(camTarget, {
-				current: mid,
+				current: arc,
 				duration: 0.55,
 				ease: "power3.inOut",
 				overwrite: true,
@@ -365,7 +402,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 		camTarget.current = arcs[startIdx] ?? cl.total * 0.55;
 		camCur.current = camTarget.current;
 
-		const particles = Array.from({ length: 42 }, () => ({
+const particles = Array.from({ length: 42 }, () => ({
 			arc: Math.random() * cl.total,
 			lat: (Math.random() * 2 - 1) * 0.85,
 			speed: 28 + Math.random() * 55,
@@ -956,7 +993,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 		render();
 
 		// ---- input ----
-		const Z_MIN = 0.2;
+		const Z_MIN = 0.08;
 		const Z_MAX = 2.2;
 		const setZoom = (v: number) => {
 			zoomTargetRef.current = Math.min(Z_MAX, Math.max(Z_MIN, v));
