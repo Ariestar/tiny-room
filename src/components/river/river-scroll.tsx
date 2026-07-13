@@ -170,9 +170,11 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 	const zoomTargetRef = useRef(1);
 	const zoomHudRef = useRef<HTMLSpanElement>(null);
 	const arcsRef = useRef<number[]>([]);
-	const goToNoteRef = useRef<(i: number) => void>(() => {});
+	const noteIndexRef = useRef(0);
+	const goToNoteRef = useRef<(i: number, opts?: { burst?: number }) => void>(() => {});
 	const fitAllRef = useRef<() => void>(() => {});
 	const camTweenRef = useRef<gsap.core.Tween | null>(null);
+	const stepBurstRef = useRef({ dir: 0, count: 0, lastAt: 0 });
 	const hotkeys = useHotkeysOptional();
 
 
@@ -383,15 +385,19 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 			};
 		};
 
-		const goToNote = (index: number) => {
+		const goToNote = (index: number, opts?: { burst?: number }) => {
 			if (!arcs.length) return;
 			const i = Math.max(0, Math.min(arcs.length - 1, index));
+			noteIndexRef.current = i;
 			velocity.current = 0;
 			killCamTween();
-			camTweenRef.current = gsap.to(camTarget, {
+			// burst: successive steps get shorter + slightly punchier
+			const b = Math.min(8, opts?.burst ?? 0);
+			const duration = Math.max(0.12, 0.34 - b * 0.028);
+			camTweenRef.current = gsap.to([camTarget, camCur], {
 				current: arcs[i],
-				duration: 0.4,
-				ease: "power3.out",
+				duration,
+				ease: b > 2 ? "power4.out" : "power3.out",
 				overwrite: true,
 			});
 		};
@@ -419,10 +425,11 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 		fitAllRef.current = fitAll;
 
 		const startIdx = Math.max(0, arcs.length - 1);
+		noteIndexRef.current = startIdx;
 		camTarget.current = arcs[startIdx] ?? cl.total * 0.55;
 		camCur.current = camTarget.current;
 
-		const particles = Array.from({ length: 42 }, () => ({
+		const particles = Array.from({ length: 16 }, () => ({
 			arc: Math.random() * cl.total,
 			lat: (Math.random() * 2 - 1) * 0.85,
 			speed: 28 + Math.random() * 55,
@@ -431,7 +438,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 			phase: Math.random() * Math.PI * 2,
 		}));
 
-		const stones = Array.from({ length: 22 }, (_, i) => ({
+		const stones = Array.from({ length: 10 }, (_, i) => ({
 			arc: ((i + 0.3) / 22) * cl.total,
 			side: i % 2 === 0 ? 1 : -1,
 			offset: 1.08 + (i % 5) * 0.08,
@@ -439,7 +446,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 			jitter: i * 0.7,
 		}));
 
-		const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+		const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
 		let W = 0;
 		let H = 0;
 		let raf = 0;
@@ -459,7 +466,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 		let blendFoam = [...init.foam] as [number, number, number];
 		let blendBank = [...init.bank] as [number, number, number];
 
-		const MAX_SAMPLES = 720;
+		const MAX_SAMPLES = 360;
 		const sx = new Float32Array(MAX_SAMPLES);
 		const sy = new Float32Array(MAX_SAMPLES);
 		const sdx = new Float32Array(MAX_SAMPLES);
@@ -511,15 +518,15 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 
 		// Sample in WORLD units. Drawing uses one canvas transform for zoom.
 		const sampleRiver = (camArc: number, z: number) => {
-			// Cover more than the diagonal of the viewport in world units.
-			// CRITICAL: use real z (not floored) or zoomed-out views hard-clip the ribbon.
+			// Cover viewport diagonal in world units. Use real z so zoomed-out never hard-clips.
 			const zz = Math.max(0.04, z);
-			const view = (Math.hypot(W, H) * 1.15) / zz;
+			const view = (Math.hypot(W, H) * 1.05) / zz;
 			const start = camArc - view;
 			const end = camArc + view;
-			// adaptive step so we always fill the span within MAX_SAMPLES
 			const span = end - start;
-			const step = Math.max(10, span / (MAX_SAMPLES - 2));
+			// coarser when zoomed out — fewer segments, still covers edges
+			const budget = z < 0.35 ? Math.min(MAX_SAMPLES, 220) : MAX_SAMPLES;
+			const step = Math.max(12, span / (budget - 2));
 			let n = 0;
 			for (let a = start; a <= end && n < MAX_SAMPLES; a += step) {
 				const p = sampleAtArc(a);
@@ -591,18 +598,14 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 			// 1. Atmospheric halo — expanding shells with falling alpha = feathered shore
 			const halo = isDark
 				? [
-						[120, 0.04],
-						[90, 0.06],
-						[64, 0.09],
-						[42, 0.12],
-						[26, 0.16],
+						[96, 0.05],
+						[52, 0.1],
+						[24, 0.15],
 					]
 				: [
-						[110, 0.05],
-						[82, 0.07],
-						[58, 0.1],
-						[38, 0.13],
-						[22, 0.16],
+						[88, 0.06],
+						[48, 0.11],
+						[22, 0.15],
 					];
 			for (const [pad, a] of halo) {
 				fillRibbon(n, pad as number, rgba(blendGlow, a as number));
@@ -658,64 +661,34 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 			ctx.fillStyle = rgba(blendMid, 0.4);
 			ctx.fill();
 
-			// 6. Specular filament (soft, moving) — no hard bank outline
+			// 6. Specular filament — single stroke
 			ctx.beginPath();
 			for (let i = 0; i < n; i++) {
 				const nx = -sdy[i];
 				const ny = sdx[i];
-				const wobble = Math.sin(sarc[i] * 0.018 - time * 2.0) * shw[i] * 0.14;
+				const wobble = Math.sin(sarc[i] * 0.018 - time * 2.0) * shw[i] * 0.12;
 				const x = sx[i] + nx * wobble;
 				const y = sy[i] + ny * wobble;
 				if (i === 0) ctx.moveTo(x, y);
 				else ctx.lineTo(x, y);
 			}
-			ctx.strokeStyle = rgba(blendLit, isDark ? 0.28 : 0.32);
-			ctx.lineWidth = 10;
+			ctx.strokeStyle = rgba(blendLit, isDark ? 0.3 : 0.34);
+			ctx.lineWidth = 7;
 			ctx.lineCap = "round";
 			ctx.lineJoin = "round";
 			ctx.stroke();
-			ctx.strokeStyle = rgba(blendFoam, isDark ? 0.35 : 0.4);
-			ctx.lineWidth = 1.6;
-			ctx.stroke();
 
-			// 7. Soft caustic lips (wide + low alpha — NOT 2px hard edges)
-			strokeSideSoft(n, 1, 1, rgba(blendLit, isDark ? 0.14 : 0.18), 10);
-			strokeSideSoft(n, -1, 1, rgba(blendLit, isDark ? 0.14 : 0.18), 10);
-			strokeSideSoft(n, 1, -2, rgba(blendFoam, isDark ? 0.1 : 0.12), 5);
-			strokeSideSoft(n, -1, -2, rgba(blendFoam, isDark ? 0.1 : 0.12), 5);
+			// 7. One soft caustic pair (was four strokes)
+			strokeSideSoft(n, 1, 0, rgba(blendFoam, isDark ? 0.12 : 0.14), 8);
+			strokeSideSoft(n, -1, 0, rgba(blendFoam, isDark ? 0.12 : 0.14), 8);
 
-			// 8. Two quiet flow filaments
-			for (const lat of [-0.4, 0.4]) {
-				ctx.beginPath();
-				let started = false;
-				for (let i = 0; i < n; i++) {
-					const nx = -sdy[i];
-					const ny = sdx[i];
-					const dashOn = Math.sin(sarc[i] * 0.045 - time * 3.2 + lat * 4) > 0.05;
-					const x = sx[i] + nx * shw[i] * lat;
-					const y = sy[i] + ny * shw[i] * lat;
-					if (dashOn) {
-						if (!started) {
-							ctx.moveTo(x, y);
-							started = true;
-						} else ctx.lineTo(x, y);
-					} else {
-						started = false;
-					}
-				}
-				ctx.strokeStyle = rgba(blendFoam, 0.12);
-				ctx.lineWidth = 1;
-				ctx.lineCap = "round";
-				ctx.stroke();
-			}
-
-			// 9. Center spine — quiet guide for nodes
+			// 8. Center spine
 			ctx.beginPath();
 			for (let i = 0; i < n; i++) {
 				if (i === 0) ctx.moveTo(sx[i], sy[i]);
 				else ctx.lineTo(sx[i], sy[i]);
 			}
-			ctx.strokeStyle = rgba(blendFoam, isDark ? 0.22 : 0.28);
+			ctx.strokeStyle = rgba(blendFoam, isDark ? 0.2 : 0.26);
 			ctx.lineWidth = 1;
 			ctx.stroke();
 		};
@@ -793,18 +766,20 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 
 			const cull = (Math.hypot(W, H) * 0.75) / Math.max(0.5, z);
 
-			for (const st of stones) {
-				const p = pointAtArc(st.arc, cl);
-				const hw = halfWidthAt(st.arc);
-				const nx = -p.dy;
-				const ny = p.dx;
-				const wx = p.x + nx * hw * st.offset * st.side;
-				const wy = p.y + ny * hw * st.offset * st.side;
-				if (Math.abs(wx - camPt.x) > cull || Math.abs(wy - camPt.y) > cull) continue;
-				ctx.beginPath();
-				ctx.ellipse(wx, wy, st.r * 1.25, st.r * 0.7, st.jitter, 0, Math.PI * 2);
-				ctx.fillStyle = rgba(lerp3(blendBank, blendMid, 0.2), 0.8);
-				ctx.fill();
+			if (z > 0.45) {
+				for (const st of stones) {
+					const p = pointAtArc(st.arc, cl);
+					const hw = halfWidthAt(st.arc);
+					const nx = -p.dy;
+					const ny = p.dx;
+					const wx = p.x + nx * hw * st.offset * st.side;
+					const wy = p.y + ny * hw * st.offset * st.side;
+					if (Math.abs(wx - camPt.x) > cull || Math.abs(wy - camPt.y) > cull) continue;
+					ctx.beginPath();
+					ctx.ellipse(wx, wy, st.r * 1.25, st.r * 0.7, st.jitter, 0, Math.PI * 2);
+					ctx.fillStyle = rgba(lerp3(blendBank, blendMid, 0.2), 0.8);
+					ctx.fill();
+				}
 			}
 
 			for (const ym of yearPts) {
@@ -834,43 +809,49 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 				ctx.restore();
 			}
 
-			for (const pr of particles) {
-				pr.arc = (pr.arc + pr.speed * dt) % cl.total;
-				const p = pointAtArc(pr.arc, cl);
-				const hw = halfWidthAt(pr.arc);
-				const lat = Math.sin(time * 0.8 + pr.phase) * 0.1 + pr.lat * 0.7;
-				const wx = p.x + -p.dy * hw * lat;
-				const wy = p.y + p.dx * hw * lat;
-				if (Math.abs(wx - camPt.x) > cull || Math.abs(wy - camPt.y) > cull) continue;
-				ctx.beginPath();
-				ctx.arc(wx, wy, pr.r, 0, Math.PI * 2);
-				ctx.fillStyle = rgba(blendLit, pr.a * (darkRef.current ? 1 : 0.75));
-				ctx.fill();
+			// skip micro-detail when far out
+			if (z > 0.4) {
+				for (const pr of particles) {
+					pr.arc = (pr.arc + pr.speed * dt) % cl.total;
+					const p = pointAtArc(pr.arc, cl);
+					const hw = halfWidthAt(pr.arc);
+					const lat = Math.sin(time * 0.8 + pr.phase) * 0.1 + pr.lat * 0.7;
+					const wx = p.x + -p.dy * hw * lat;
+					const wy = p.y + p.dx * hw * lat;
+					if (Math.abs(wx - camPt.x) > cull || Math.abs(wy - camPt.y) > cull) continue;
+					ctx.beginPath();
+					ctx.arc(wx, wy, pr.r, 0, Math.PI * 2);
+					ctx.fillStyle = rgba(blendLit, pr.a * (darkRef.current ? 1 : 0.75));
+					ctx.fill();
+				}
 			}
 
 			for (let i = 0; i < arcs.length; i++) {
 				const p = pointAtArc(arcs[i], cl);
+				if (Math.abs(p.x - camPt.x) > cull || Math.abs(p.y - camPt.y) > cull) continue;
 				const near = Math.abs(arcs[i] - camCur.current) < cl.total * 0.045;
-				const pulse = 0.55 + 0.45 * Math.sin(time * 2.2 + i * 0.7);
 				const th = solidThemeAt(arcs[i]);
-				const rad = near ? 30 : 16;
+				const core = near ? 3.6 : 2.6;
 
-				const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad);
-				g.addColorStop(0, rgba(th.foam, 0.4 * pulse));
-				g.addColorStop(0.5, rgba(th.lit, 0.14 * pulse));
-				g.addColorStop(1, "rgba(0,0,0,0)");
-				ctx.fillStyle = g;
-				ctx.beginPath();
-				ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
-				ctx.fill();
+				if (z > 0.45 && near) {
+					const pulse = 0.55 + 0.45 * Math.sin(time * 2.2 + i * 0.7);
+					const rad = 28;
+					const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad);
+					g.addColorStop(0, rgba(th.foam, 0.35 * pulse));
+					g.addColorStop(1, "rgba(0,0,0,0)");
+					ctx.fillStyle = g;
+					ctx.beginPath();
+					ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+					ctx.fill();
+				}
 
 				ctx.beginPath();
-				ctx.arc(p.x, p.y, near ? 3.6 : 2.6, 0, Math.PI * 2);
+				ctx.arc(p.x, p.y, core, 0, Math.PI * 2);
 				ctx.fillStyle = rgba(th.foam, 0.98);
 				ctx.fill();
 
 				ctx.beginPath();
-				ctx.arc(p.x, p.y, near ? 8 : 5.5, 0, Math.PI * 2);
+				ctx.arc(p.x, p.y, near ? 7.5 : 5, 0, Math.PI * 2);
 				ctx.strokeStyle = rgba(th.lit, near ? 0.7 : 0.35);
 				ctx.lineWidth = 1.1;
 				ctx.stroke();
@@ -1052,7 +1033,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 				return;
 			}
 			camTweenRef.current?.kill();
-			velocity.current += dy * 1.55;
+			velocity.current += dy * 1.85;
 			lastDragDelta = 0;
 		};
 
@@ -1092,24 +1073,36 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 				zoomBy(1 / 1.1);
 				return;
 			}
-			if (e.key === "ArrowRight") {
+			if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
 				e.preventDefault();
-				goToNoteRef.current(Math.min(arcsRef.current.length - 1, nearestNoteIndex() + 1));
-				return;
-			}
-			if (e.key === "ArrowLeft") {
-				e.preventDefault();
-				goToNoteRef.current(Math.max(0, nearestNoteIndex() - 1));
+				const dir = e.key === "ArrowRight" ? 1 : -1;
+				const now = performance.now();
+				const burst = stepBurstRef.current;
+				// accelerate successive steps within 320ms; reset after a pause
+				if (burst.dir === dir && now - burst.lastAt < 320) {
+					burst.count = Math.min(10, burst.count + 1);
+				} else {
+					burst.count = 0;
+					burst.dir = dir;
+				}
+				burst.lastAt = now;
+				// larger stride when bursting (hold / key-repeat feels like acceleration)
+				const stride = 1 + (burst.count >= 3 ? Math.floor((burst.count - 2) / 2) : 0);
+				const base = nearestNoteIndex();
+				const next = Math.max(0, Math.min(arcsRef.current.length - 1, base + dir * stride));
+				goToNoteRef.current(next, { burst: burst.count });
 				return;
 			}
 			if (e.key === "Home") {
 				e.preventDefault();
-				goToNoteRef.current(0);
+				stepBurstRef.current = { dir: 0, count: 0, lastAt: 0 };
+				goToNoteRef.current(0, { burst: 0 });
 				return;
 			}
 			if (e.key === "End") {
 				e.preventDefault();
-				goToNoteRef.current(arcsRef.current.length - 1);
+				stepBurstRef.current = { dir: 0, count: 0, lastAt: 0 };
+				goToNoteRef.current(arcsRef.current.length - 1, { burst: 0 });
 				return;
 			}
 			if (e.key === "0" && !e.ctrlKey && !e.metaKey) {
@@ -1162,7 +1155,8 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 	};
 
 	const jumpTo = (index: number) => {
-		goToNoteRef.current(index);
+		stepBurstRef.current = { dir: 0, count: 0, lastAt: 0 };
+		goToNoteRef.current(index, { burst: 0 });
 	};
 
 	const jumpToYear = (year: string) => {
