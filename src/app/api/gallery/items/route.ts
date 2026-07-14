@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { galleryItem } from "@/lib/db/schema";
+import { album, galleryItem } from "@/lib/db/schema";
 import { getSession } from "@/lib/auth/session";
-import { desc } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 
 const createSchema = z.object({
@@ -15,7 +15,25 @@ const createSchema = z.object({
 });
 
 export async function GET() {
-	const items = await db.select().from(galleryItem).orderBy(desc(galleryItem.createdAt));
+	const items = await db
+		.select({
+			id: galleryItem.id,
+			title: galleryItem.title,
+			description: galleryItem.description,
+			imageUrl: galleryItem.imageUrl,
+			format: galleryItem.format,
+			size: galleryItem.size,
+			published: galleryItem.published,
+			albumId: galleryItem.albumId,
+			albumName: album.name,
+			authorId: galleryItem.authorId,
+			createdAt: galleryItem.createdAt,
+			updatedAt: galleryItem.updatedAt,
+		})
+		.from(galleryItem)
+		.leftJoin(album, eq(galleryItem.albumId, album.id))
+		.orderBy(desc(galleryItem.createdAt));
+
 	return NextResponse.json(items);
 }
 

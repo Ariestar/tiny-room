@@ -192,6 +192,22 @@ export const HOTKEY_CATALOG: HotkeyCommand[] = [
 		group: "暗房",
 		when: "gallery",
 	},
+	{
+		id: "gallery.roll.prev",
+		label: "上一卷",
+		keys: ["[", "↑"],
+		scope: "gallery",
+		group: "暗房",
+		when: "gallery",
+	},
+	{
+		id: "gallery.roll.next",
+		label: "下一卷",
+		keys: ["]", "↓"],
+		scope: "gallery",
+		group: "暗房",
+		when: "gallery",
+	},
 ];
 
 export function scopeFromPath(pathname: string): HotkeyScope {

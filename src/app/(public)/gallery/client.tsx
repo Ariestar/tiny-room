@@ -1,27 +1,34 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Darkroom, type GalleryPhoto } from "@/components/gallery/darkroom";
+import {
+	Darkroom,
+	groupPhotosIntoRolls,
+	type GalleryPhoto,
+	type GalleryRoll,
+} from "@/components/gallery/darkroom";
 
 export function GalleryClient() {
-	const [items, setItems] = useState<GalleryPhoto[] | null>(null);
+	const [rolls, setRolls] = useState<GalleryRoll[] | null>(null);
 
 	useEffect(() => {
 		let cancelled = false;
 		fetch("/api/gallery/items")
 			.then((r) => r.json())
 			.then((data: GalleryPhoto[]) => {
-				if (!cancelled) setItems(Array.isArray(data) ? data : []);
+				if (cancelled) return;
+				const photos = Array.isArray(data) ? data : [];
+				setRolls(groupPhotosIntoRolls(photos));
 			})
 			.catch(() => {
-				if (!cancelled) setItems([]);
+				if (!cancelled) setRolls([]);
 			});
 		return () => {
 			cancelled = true;
 		};
 	}, []);
 
-	if (items === null) {
+	if (rolls === null) {
 		return (
 			<div className="darkroom darkroom-dark darkroom-loading">
 				<div className="darkroom-vignette" aria-hidden />
@@ -31,5 +38,5 @@ export function GalleryClient() {
 		);
 	}
 
-	return <Darkroom photos={items} />;
+	return <Darkroom rolls={rolls} />;
 }

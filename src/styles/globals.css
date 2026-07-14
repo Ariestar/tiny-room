@@ -354,21 +354,20 @@ body {
   --dr-bg: #070605;
   --dr-fg: #f2e9da;
   --dr-muted: rgba(242, 233, 218, 0.46);
-  
-  --dr-safe: rgba(196, 92, 42, 0.2);
   --dr-film: #12100d;
   --dr-film-hi: #2a241c;
   --dr-sprocket: #050403;
   --dr-gate: #030201;
-  /* strip almost fills the room; chrome + caption take the rest */
-  --film-h: min(78dvh, 820px);
+  --room-glow: 196, 92, 42;
+  --film-sheen: 48%;
+  --film-h: min(80dvh, 860px);
   --frame-h: calc(var(--film-h) * 0.72);
-  --frame-active-h: calc(var(--film-h) * 0.82);
+  --frame-active-h: calc(var(--film-h) * 0.84);
   --frame-w: calc(var(--frame-h) * 3 / 2);
   --frame-active-w: calc(var(--frame-active-h) * 3 / 2);
   position: relative;
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto 1fr;
   min-height: 100dvh;
   height: 100dvh;
   overflow: hidden;
@@ -381,7 +380,6 @@ body {
   --dr-bg: #e6dfd3;
   --dr-fg: #1c1712;
   --dr-muted: rgba(28, 23, 18, 0.48);
-  --dr-safe: rgba(180, 83, 9, 0.12);
   --dr-film: #1a1612;
   --dr-film-hi: #2f2820;
   --dr-sprocket: #0a0908;
@@ -396,6 +394,7 @@ body {
   background:
     radial-gradient(ellipse 90% 60% at 50% 45%, rgba(42, 28, 18, 0.35), transparent 70%),
     linear-gradient(180deg, #0c0a08 0%, #070605 45%, #050403 100%);
+  transition: background 0.9s ease;
 }
 
 .darkroom-light .darkroom-wash {
@@ -404,25 +403,59 @@ body {
     linear-gradient(180deg, #efe7db 0%, #e6dfd3 50%, #ddd4c6 100%);
 }
 
+/* photo-driven room light */
+.darkroom-ambient {
+  pointer-events: none;
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  width: min(70vw, 52rem);
+  height: min(78dvh, 40rem);
+  transform: translate(-50%, -50%);
+  z-index: 1;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(var(--room-glow), 0.22),
+    rgba(var(--room-glow), 0.08) 42%,
+    transparent 70%
+  );
+  opacity: 0.55;
+  transition: opacity 0.9s ease, background 1.1s ease;
+  filter: blur(2px);
+}
+
+.darkroom.is-room-lit .darkroom-ambient {
+  opacity: 1;
+}
+
+.darkroom-light .darkroom-ambient {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(var(--room-glow), 0.16),
+    rgba(var(--room-glow), 0.05) 46%,
+    transparent 72%
+  );
+}
+
 .darkroom-vignette {
   pointer-events: none;
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: 2;
   background:
-    radial-gradient(ellipse 62% 48% at 50% 48%, transparent 18%, rgba(0, 0, 0, 0.42) 72%, rgba(0, 0, 0, 0.72) 100%);
+    radial-gradient(ellipse 62% 48% at 50% 48%, transparent 16%, rgba(0, 0, 0, 0.4) 72%, rgba(0, 0, 0, 0.74) 100%);
 }
 
 .darkroom-light .darkroom-vignette {
   background:
-    radial-gradient(ellipse 64% 50% at 50% 48%, transparent 22%, rgba(68, 40, 18, 0.08) 72%, rgba(68, 40, 18, 0.18) 100%);
+    radial-gradient(ellipse 64% 50% at 50% 48%, transparent 20%, rgba(68, 40, 18, 0.08) 72%, rgba(68, 40, 18, 0.18) 100%);
 }
 
 .darkroom-grain {
   pointer-events: none;
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 3;
   opacity: 0.1;
   mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
@@ -434,25 +467,8 @@ body {
   mix-blend-mode: multiply;
 }
 
-.darkroom-focus-glow {
-  pointer-events: none;
-  position: absolute;
-  left: 50%;
-  top: 48%;
-  width: min(54vw, 44rem);
-  height: min(70dvh, 36rem);
-  transform: translate(-50%, -50%);
-  z-index: 1;
-  background: radial-gradient(ellipse at center, rgba(196, 92, 42, 0.14), transparent 68%);
-}
-
-.darkroom-light .darkroom-focus-glow {
-  background: radial-gradient(ellipse at center, rgba(180, 83, 9, 0.08), transparent 68%);
-}
-
 .darkroom-chrome,
 .film-stage,
-.film-caption,
 .darkroom-empty,
 .darkroom-loading-mark {
   position: relative;
@@ -461,15 +477,24 @@ body {
 
 .darkroom-chrome {
   display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.95rem 1.4rem 0.2rem;
+}
+
+.darkroom-chrome-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  padding: 1rem 1.4rem 0.15rem;
+  gap: 0.75rem;
+  min-width: 0;
 }
 
 .darkroom-brand {
   display: flex;
   align-items: center;
   gap: 0.7rem;
+  min-width: 0;
 }
 
 .darkroom-brand-mark {
@@ -494,30 +519,184 @@ body {
   color: var(--dr-fg);
 }
 
+.darkroom-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.18rem;
+  min-width: 0;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.45s ease, transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.darkroom-title.is-shown {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.darkroom-title-text {
+  font-family: "Noto Serif SC", var(--font-serif), "Songti SC", "SimSun", serif;
+  font-size: clamp(1.05rem, 2vw, 1.35rem);
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: var(--dr-fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: min(46vw, 24rem);
+}
+
+.darkroom-title-sub {
+  font-size: 0.74rem;
+  line-height: 1.4;
+  letter-spacing: 0.06em;
+  color: var(--dr-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: min(48vw, 26rem);
+}
+
 .darkroom-meter {
   display: flex;
   align-items: baseline;
-  gap: 0.35rem;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  min-width: 0;
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 11px;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   color: var(--dr-muted);
 }
 
 .darkroom-frame-no {
   color: var(--dr-fg);
-  font-size: 13px;
+  font-size: 12px;
+}
+
+.darkroom-date {
+  opacity: 0.75;
+}
+
+.darkroom-rollbar {
+  position: relative;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.05rem 0 0.1rem;
+  min-width: 0;
+}
+
+.darkroom-roll-step {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--dr-muted);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  padding: 0.35rem 0.4rem;
+  cursor: pointer;
+  opacity: 0.72;
+  transition: opacity 0.2s ease, color 0.2s ease;
+}
+
+.darkroom-roll-step:hover:not(:disabled) {
+  opacity: 1;
+  color: var(--dr-fg);
+}
+
+.darkroom-roll-step:disabled {
+  opacity: 0.22;
+  cursor: default;
+}
+
+.darkroom-roll-list {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+
+.darkroom-roll-list::-webkit-scrollbar {
+  display: none;
+}
+
+.darkroom-roll-chip {
+  appearance: none;
+  border: 1px solid color-mix(in oklab, var(--dr-fg) 12%, transparent);
+  background: color-mix(in oklab, var(--dr-fg) 4%, transparent);
+  color: var(--dr-muted);
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.42rem;
+  padding: 0.28rem 0.72rem;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 0.22s ease,
+    border-color 0.22s ease,
+    background 0.22s ease,
+    opacity 0.22s ease;
+  opacity: 0.78;
+}
+
+.darkroom-roll-chip:hover {
+  opacity: 1;
+  color: var(--dr-fg);
+  border-color: color-mix(in oklab, var(--dr-fg) 24%, transparent);
+}
+
+.darkroom-roll-chip.is-active {
+  opacity: 1;
+  color: var(--dr-fg);
+  border-color: color-mix(in oklab, var(--dr-fg) 34%, transparent);
+  background: color-mix(in oklab, var(--dr-fg) 9%, transparent);
+}
+
+.darkroom-roll-chip-no {
+  opacity: 0.55;
+}
+
+.darkroom-roll-chip-name {
+  font-family: "Noto Serif SC", var(--font-serif), "Songti SC", "SimSun", serif;
+  font-size: 0.78rem;
+  letter-spacing: 0.18em;
+  max-width: 8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.darkroom-roll-chip-count {
+  opacity: 0.45;
+  font-size: 9px;
 }
 
 .darkroom-demo {
-  margin-left: 0.55rem;
   padding: 0.1rem 0.4rem;
   border: 1px solid color-mix(in oklab, var(--dr-fg) 18%, transparent);
   border-radius: 999px;
+  font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 9px;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   opacity: 0.7;
+  color: var(--dr-muted);
 }
 
 .darkroom-empty,
@@ -541,7 +720,7 @@ body {
   50% { opacity: 0.7; transform: scale(1); }
 }
 
-/* ── stage: the film is the room ── */
+/* ── stage ── */
 .film-stage {
   position: relative;
   display: flex;
@@ -577,25 +756,40 @@ body {
   background: linear-gradient(270deg, var(--dr-bg) 0%, color-mix(in oklab, var(--dr-bg) 55%, transparent) 55%, transparent 100%);
 }
 
-/* soft vertical guide: where the eye should rest */
 .film-focus-rail {
   pointer-events: none;
   position: absolute;
   left: 50%;
-  top: 8%;
-  bottom: 10%;
+  top: 10%;
+  bottom: 12%;
   width: 1px;
   transform: translateX(-50%);
   z-index: 3;
   background: linear-gradient(
     180deg,
     transparent 0%,
-    rgba(243, 231, 200, 0.12) 18%,
-    rgba(243, 231, 200, 0.22) 50%,
-    rgba(243, 231, 200, 0.12) 82%,
+    rgba(243, 231, 200, 0.1) 18%,
+    rgba(243, 231, 200, 0.2) 50%,
+    rgba(243, 231, 200, 0.1) 82%,
     transparent 100%
   );
-  opacity: 0.55;
+  opacity: 0.45;
+}
+
+.film-strip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  width: max-content;
+  min-height: 100%;
+  transform: translate3d(0, 0, 0);
+  transform-origin: center center;
+}
+
+.film-stage.is-rolling {
+  pointer-events: none;
+  cursor: default;
 }
 
 .film-track {
@@ -604,6 +798,8 @@ body {
   align-items: center;
   height: 100%;
   will-change: transform;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
 }
 
 .film-base {
@@ -612,16 +808,33 @@ body {
   flex-direction: column;
   justify-content: center;
   height: var(--film-h);
-  padding: calc(var(--film-h) * 0.045) calc(var(--film-h) * 0.05) calc(var(--film-h) * 0.055);
+  padding: calc(var(--film-h) * 0.042) calc(var(--film-h) * 0.048) calc(var(--film-h) * 0.05);
   border-radius: 2px;
   background:
-    linear-gradient(180deg, var(--dr-film-hi) 0%, var(--dr-film) 12%, var(--dr-film) 88%, #0a0806 100%);
+    linear-gradient(180deg, var(--dr-film-hi) 0%, var(--dr-film) 11%, var(--dr-film) 89%, #0a0806 100%);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.05) inset,
+    0 1px 0 rgba(255, 255, 255, 0.055) inset,
     0 -1px 0 rgba(0, 0, 0, 0.55) inset,
-    0 40px 90px -30px rgba(0, 0, 0, 0.85),
-    0 14px 36px -18px rgba(0, 0, 0, 0.55);
+    0 42px 96px -30px rgba(0, 0, 0, 0.88),
+    0 16px 40px -18px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.film-edge-hi {
+  pointer-events: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12), transparent);
+  opacity: 0.55;
+}
+
+.film-edge-hi-top { top: 0; }
+.film-edge-hi-bottom {
+  bottom: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05), transparent);
 }
 
 .film-sheen {
@@ -629,56 +842,73 @@ body {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.035) 48%, transparent 62%);
+    linear-gradient(
+      105deg,
+      transparent calc(var(--film-sheen) - 18%),
+      rgba(255, 255, 255, 0.045) var(--film-sheen),
+      transparent calc(var(--film-sheen) + 18%)
+    );
   mix-blend-mode: soft-light;
+  transition: background 0.12s linear;
 }
 
 .film-sprockets {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: calc(var(--film-h) * 0.018);
-  padding: calc(var(--film-h) * 0.012) calc(var(--film-h) * 0.01);
   flex: 0 0 auto;
-}
-
-.film-sprocket {
-  width: calc(var(--film-h) * 0.028);
-  height: calc(var(--film-h) * 0.018);
-  min-width: 8px;
-  min-height: 5px;
-  max-width: 14px;
-  max-height: 10px;
-  border-radius: 1.5px;
-  background: var(--dr-sprocket);
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.03) inset,
-    0 1px 0 rgba(255, 255, 255, 0.02);
-  flex: 0 0 auto;
+  height: calc(var(--film-h) * 0.044);
+  margin: calc(var(--film-h) * 0.004) calc(var(--film-h) * 0.008);
+  /* CSS pattern replaces N DOM holes — same look, zero node cost */
+  background-image: radial-gradient(
+    ellipse closest-side,
+    var(--dr-sprocket) 0 66%,
+    transparent 70%
+  );
+  background-size: calc(var(--film-h) * 0.046) calc(var(--film-h) * 0.02);
+  background-repeat: repeat-x;
+  background-position: center;
+  opacity: 0.95;
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.03));
 }
 
 .film-frames {
   display: flex;
   align-items: center;
-  gap: calc(var(--film-h) * 0.028);
-  padding: calc(var(--film-h) * 0.012) 0;
+  gap: calc(var(--film-h) * 0.026);
+  padding: calc(var(--film-h) * 0.01) 0;
   flex: 1 1 auto;
   min-height: 0;
 }
 
 .film-leader {
+  position: relative;
   flex: 0 0 auto;
-  width: calc(var(--frame-h) * 0.28);
+  width: calc(var(--frame-h) * 0.34);
   height: var(--frame-h);
   display: grid;
   place-items: center;
   border: 1px dashed rgba(240, 231, 216, 0.12);
-  color: rgba(240, 231, 216, 0.26);
+  color: rgba(240, 231, 216, 0.28);
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: clamp(8px, calc(var(--film-h) * 0.016), 11px);
   letter-spacing: 0.22em;
   writing-mode: vertical-rl;
   text-orientation: mixed;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(80, 40, 20, 0.18), transparent 40%, rgba(20, 12, 8, 0.25));
+}
+
+.film-leader-burn {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(255, 160, 80, 0.12), transparent 50%),
+    linear-gradient(160deg, transparent 40%, rgba(0, 0, 0, 0.35) 100%);
+  opacity: 0.7;
+}
+
+.film-trailer {
+  background:
+    linear-gradient(0deg, rgba(80, 40, 20, 0.18), transparent 40%, rgba(20, 12, 8, 0.25));
 }
 
 .film-frame {
@@ -690,41 +920,35 @@ body {
   flex: 0 0 auto;
   width: var(--frame-w);
   cursor: pointer;
-  color: rgba(240, 231, 216, 0.34);
+  color: rgba(240, 231, 216, 0.4);
   transform: scale(0.94);
   transform-origin: center center;
+  /* width is GSAP-driven; scale/opacity match the 0.58s flip */
   transition:
-    width 0.65s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.65s cubic-bezier(0.16, 1, 0.3, 1),
-    color 0.35s ease,
-    filter 0.45s ease,
-    opacity 0.45s ease;
-  filter: brightness(0.72);
-  opacity: 0.78;
+    transform 0.58s cubic-bezier(0.215, 0.61, 0.355, 1),
+    color 0.4s ease,
+    opacity 0.58s cubic-bezier(0.215, 0.61, 0.355, 1);
+  opacity: 0.88;
 }
 
 .film-frame.is-far {
-  filter: brightness(0.58);
-  opacity: 0.55;
+  opacity: 0.62;
 }
 
 .film-frame.is-near {
   transform: scale(0.97);
-  filter: brightness(0.86);
-  opacity: 0.9;
-  color: rgba(240, 231, 216, 0.55);
+  opacity: 0.94;
+  color: rgba(240, 231, 216, 0.58);
 }
 
 .film-frame.is-hover {
-  filter: brightness(0.95);
-  opacity: 0.96;
-  color: rgba(240, 231, 216, 0.72);
+  opacity: 1;
+  color: rgba(240, 231, 216, 0.78);
 }
 
 .film-frame.is-active {
-  width: var(--frame-active-w);
+  /* width/height fully GSAP-driven — class only owns visual state */
   transform: scale(1);
-  filter: brightness(1);
   opacity: 1;
   color: #f3e7c8;
   z-index: 2;
@@ -735,74 +959,149 @@ body {
   padding: calc(var(--film-h) * 0.008);
   background: var(--dr-gate);
   box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.035),
-    0 0 0 2px rgba(0, 0, 0, 0.55) inset;
-  transition: box-shadow 0.5s ease;
+    0 0 0 1px rgba(255, 255, 255, 0.04),
+    0 0 0 2px rgba(0, 0, 0, 0.55) inset,
+    0 8px 18px -10px rgba(0, 0, 0, 0.65);
+  transition: box-shadow 0.58s cubic-bezier(0.215, 0.61, 0.355, 1);
 }
 
 .film-frame.is-active .film-frame-gate {
   box-shadow:
-    0 0 0 1px rgba(243, 231, 200, 0.48),
-    0 0 40px -8px rgba(196, 92, 42, 0.72),
-    0 0 0 2px rgba(0, 0, 0, 0.55) inset;
+    0 0 0 1px rgba(243, 231, 200, 0.5),
+    0 0 42px -6px rgba(var(--room-glow), 0.7),
+    0 0 0 2px rgba(0, 0, 0, 0.55) inset,
+    0 14px 28px -12px rgba(0, 0, 0, 0.55);
 }
 
+/* image stack: mono always under color; color blooms from center */
 .film-frame-image-wrap {
   position: relative;
   display: block;
   width: 100%;
   height: var(--frame-h);
   overflow: hidden;
-  background: #050505;
-  transition: height 0.65s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.film-frame.is-active .film-frame-image-wrap {
-  height: var(--frame-active-h);
+  /* warm empty state — never pure black hole */
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(70, 52, 40, 0.55), rgba(18, 14, 12, 0.95) 70%);
+  /* height is GSAP-driven with frame width */
 }
 
 .film-frame-image {
   object-fit: cover;
-  filter: grayscale(1) contrast(1.06) brightness(0.7) saturate(0);
-  transform: scale(1.045);
-  transition:
-    filter 1.2s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 1.2s cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 0.5s ease;
-  opacity: 0.84;
-}
-
-.film-frame.is-active .film-frame-image {
-  filter: grayscale(1) contrast(1.1) brightness(0.9) saturate(0);
-  opacity: 0.96;
+  position: absolute;
+  inset: 0;
+  opacity: 0;
   transform: scale(1.02);
+  transition:
+    opacity 0.28s ease,
+    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+    filter 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+  backface-visibility: hidden;
 }
 
-.film-frame.is-active.is-developed .film-frame-image {
-  filter: grayscale(0) contrast(1.04) brightness(1) saturate(1.06);
+/* mono base — stays under color bloom; never a black hole */
+.film-frame-bw {
+  z-index: 0;
+  filter: grayscale(1) contrast(1.06) brightness(0.94) saturate(0);
+}
+
+.film-frame.is-loaded .film-frame-bw {
+  opacity: 1;
+  transition:
+    opacity 0.28s ease,
+    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.film-frame.is-active.is-loaded .film-frame-bw {
+  transform: scale(1);
+}
+
+/* mono stays under color — color covers it via expanding mask */
+.film-frame.is-active.is-developed.is-loaded .film-frame-bw {
   opacity: 1;
   transform: scale(1);
 }
 
-.film-frame.is-hover:not(.is-active) .film-frame-image {
-  filter: grayscale(0.7) contrast(1.05) brightness(0.82) saturate(0.38);
+.film-frame.is-hover:not(.is-active).is-loaded .film-frame-bw {
+  filter: grayscale(0.8) contrast(1.05) brightness(0.94) saturate(0.22);
+}
+
+/*
+  color layer: liquid multi-ring radial develop from center.
+  No white stroke rings — only the color stain expanding over mono.
+*/
+.film-frame-color {
+  z-index: 1;
+  filter: contrast(1.08) brightness(1.03) saturate(1.14);
+  opacity: 0;
+  -webkit-mask-image: radial-gradient(
+    circle at 50% 48%,
+    #000 0%,
+    #000 10%,
+    rgba(0, 0, 0, 0.35) 14%,
+    #000 18%,
+    rgba(0, 0, 0, 0.25) 24%,
+    #000 30%,
+    rgba(0, 0, 0, 0.18) 38%,
+    #000 46%,
+    transparent 58%
+  );
+  mask-image: radial-gradient(
+    circle at 50% 48%,
+    #000 0%,
+    #000 10%,
+    rgba(0, 0, 0, 0.35) 14%,
+    #000 18%,
+    rgba(0, 0, 0, 0.25) 24%,
+    #000 30%,
+    rgba(0, 0, 0, 0.18) 38%,
+    #000 46%,
+    transparent 58%
+  );
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: 0% 0%;
+  mask-size: 0% 0%;
+  transition:
+    opacity 0.28s ease,
+    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+    -webkit-mask-size 0.45s cubic-bezier(0.215, 0.61, 0.355, 1),
+    mask-size 0.45s cubic-bezier(0.215, 0.61, 0.355, 1);
+}
+
+/* center bloom — liquid ripple develop over mono */
+.film-frame.is-active.is-developed.is-loaded .film-frame-color {
+  opacity: 1;
+  transform: scale(1.02);
+  -webkit-mask-size: 420% 420%;
+  mask-size: 420% 420%;
+  transition:
+    opacity 0.22s ease,
+    transform 1.55s cubic-bezier(0.12, 0.75, 0.18, 1),
+    -webkit-mask-size 1.75s cubic-bezier(0.08, 0.7, 0.16, 1),
+    mask-size 1.75s cubic-bezier(0.08, 0.7, 0.16, 1);
 }
 
 .film-frame-grade {
   pointer-events: none;
   position: absolute;
   inset: 0;
+  z-index: 2;
   background:
     linear-gradient(180deg, rgba(255, 220, 170, 0.05), transparent 42%),
-    radial-gradient(ellipse 92% 82% at 50% 55%, transparent 42%, rgba(0, 0, 0, 0.3) 100%);
+    radial-gradient(ellipse 92% 82% at 50% 55%, transparent 42%, rgba(0, 0, 0, 0.22) 100%);
   mix-blend-mode: soft-light;
-  opacity: 0.78;
-  transition: opacity 1s ease;
+  opacity: 0.7;
+  transition: opacity 0.85s ease;
 }
 
 .film-frame.is-active.is-developed .film-frame-grade {
-  opacity: 0.2;
+  opacity: 0.1;
+  transition: opacity 1.35s ease;
 }
+
 
 .film-frame-index {
   display: block;
@@ -825,92 +1124,59 @@ body {
   color: rgba(240, 231, 216, 0.26);
 }
 
-.film-caption {
-  min-height: 4.4rem;
-  padding: 0.1rem 1.5rem 1.15rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.28rem;
-  text-align: center;
-  opacity: 0;
-  transform: translateY(8px);
-  transition: opacity 0.65s ease 0.12s, transform 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.12s;
-}
-
-.film-caption.is-shown {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.film-caption-line {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 0.85rem;
-  flex-wrap: wrap;
-}
-
-.film-caption-title {
-  margin: 0;
-  font-family: var(--font-serif), "Noto Serif SC", serif;
-  font-size: clamp(1.05rem, 2.1vw, 1.35rem);
-  font-weight: 600;
-  letter-spacing: 0.1em;
-}
-
-.film-caption-title.is-muted {
-  opacity: 0.42;
-  font-weight: 400;
-}
-
-.film-caption-date {
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 10px;
-  letter-spacing: 0.18em;
-  color: var(--dr-muted);
-}
-
-.film-caption-text {
-  margin: 0;
-  max-width: 30rem;
-  font-size: 0.84rem;
-  line-height: 1.7;
-  letter-spacing: 0.04em;
-  color: var(--dr-muted);
-}
-
 @media (max-width: 720px) {
   .darkroom {
-    --film-h: min(70dvh, 640px);
+    --film-h: min(72dvh, 680px);
   }
 
   .darkroom-chrome {
-    padding: 0.85rem 1rem 0.1rem;
+    gap: 0.25rem;
+    padding: 0.8rem 0.85rem 0.05rem;
+  }
+
+  .darkroom-chrome-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 0.4rem;
+  }
+
+  .darkroom-brand-room {
+    display: none;
+  }
+
+  .darkroom-title-sub,
+  .darkroom-date {
+    display: none;
+  }
+
+  .darkroom-rollbar {
+    padding: 0.05rem 0 0;
+    gap: 0.25rem;
+  }
+
+  .darkroom-roll-chip-name {
+    max-width: 5.5rem;
+  }
+
+  .darkroom-roll-chip-count {
+    display: none;
   }
 
   .film-mask {
-    width: 1.4rem;
-  }
-
-  .film-caption {
-    padding: 0.05rem 1rem 0.95rem;
-    min-height: 3.8rem;
+    width: 1.3rem;
   }
 
   .film-focus-rail {
-    opacity: 0.3;
+    opacity: 0.28;
+  }
+
+  .film-frame-caption {
+    max-width: 12rem;
   }
 }
 
 @media (max-height: 700px) {
   .darkroom {
-    --film-h: min(72dvh, 560px);
-  }
-
-  .film-caption {
-    min-height: 3.4rem;
-    padding-bottom: 0.75rem;
+    --film-h: min(74dvh, 560px);
   }
 }
 
@@ -919,17 +1185,23 @@ body {
   .film-frame-image,
   .film-frame-image-wrap,
   .film-frame-grade,
-  .film-caption,
   .film-track,
+  .film-strip,
+  .film-sheen,
+  .darkroom-ambient,
+  .darkroom-title,
   .darkroom-loading-mark {
     transition: none !important;
     animation: none !important;
   }
 
-  .film-frame.is-active .film-frame-image,
-  .film-frame.is-active.is-developed .film-frame-image {
-    filter: grayscale(0) contrast(1.04) brightness(1) saturate(1.06);
+  .film-frame.is-loaded .film-frame-bw {
     opacity: 1;
-    transform: scale(1);
+  }
+
+  .film-frame.is-active.is-developed.is-loaded .film-frame-color {
+    opacity: 1;
+    -webkit-mask-size: 280% 280%;
+    mask-size: 280% 280%;
   }
 }

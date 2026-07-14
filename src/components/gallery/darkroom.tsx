@@ -3,15 +3,16 @@
 import {
 	useCallback,
 	useEffect,
-	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
+	type CSSProperties,
 	type PointerEvent as ReactPointerEvent,
 	type WheelEvent as ReactWheelEvent,
 } from "react";
 import Image from "next/image";
 import { useTheme } from "next-themes";
+import { gsap } from "gsap";
 import { useHotkeysOptional } from "@/components/hotkeys/hotkey-provider";
 import { cn } from "@/lib/utils/cn";
 
@@ -21,52 +22,128 @@ export interface GalleryPhoto {
 	imageUrl: string;
 	description: string | null;
 	createdAt: string;
+	albumId?: string | null;
+	albumName?: string | null;
 }
 
-const DEMO_PHOTOS: GalleryPhoto[] = [
+export interface GalleryRoll {
+	id: string;
+	name: string;
+	photos: GalleryPhoto[];
+}
+
+const LOOSE_ROLL_ID = "__loose__";
+const LOOSE_ROLL_NAME = "散片";
+
+const DEMO_ROLLS: GalleryRoll[] = [
 	{
-		id: "demo-1",
-		title: "窗边",
-		description: "午后斜进来的一层灰",
-		imageUrl: "https://picsum.photos/seed/tinyroom-window/1600/1066",
-		createdAt: "2025-11-02T10:00:00.000Z",
+		id: "demo-roll-window",
+		name: "室内光",
+		photos: [
+			{
+				id: "demo-1",
+				title: "窗边",
+				description: null,
+				imageUrl: "https://picsum.photos/seed/tinyroom-window/1600/1066",
+				createdAt: "2025-11-02T10:00:00.000Z",
+			},
+			{
+				id: "demo-3",
+				title: "空椅",
+				description: null,
+				imageUrl: "https://picsum.photos/seed/tinyroom-chair/1600/1066",
+				createdAt: "2025-06-07T08:40:00.000Z",
+			},
+			{
+				id: "demo-6",
+				title: "逆光",
+				description: null,
+				imageUrl: "https://picsum.photos/seed/tinyroom-backlight/1600/1066",
+				createdAt: "2024-08-30T17:45:00.000Z",
+			},
+		],
 	},
 	{
-		id: "demo-2",
-		title: "河岸",
-		description: "水还没完全黑下来",
-		imageUrl: "https://picsum.photos/seed/tinyroom-river/1600/1066",
-		createdAt: "2025-09-18T16:20:00.000Z",
-	},
-	{
-		id: "demo-3",
-		title: "空椅",
-		description: null,
-		imageUrl: "https://picsum.photos/seed/tinyroom-chair/1600/1066",
-		createdAt: "2025-06-07T08:40:00.000Z",
-	},
-	{
-		id: "demo-4",
-		title: "夜路",
-		description: "只剩灯在呼吸",
-		imageUrl: "https://picsum.photos/seed/tinyroom-night/1600/1066",
-		createdAt: "2025-03-22T21:10:00.000Z",
-	},
-	{
-		id: "demo-5",
-		title: "雨停",
-		description: "地面把天空翻了一面",
-		imageUrl: "https://picsum.photos/seed/tinyroom-rain/1600/1066",
-		createdAt: "2024-12-14T14:05:00.000Z",
-	},
-	{
-		id: "demo-6",
-		title: "逆光",
-		description: null,
-		imageUrl: "https://picsum.photos/seed/tinyroom-backlight/1600/1066",
-		createdAt: "2024-08-30T17:45:00.000Z",
+		id: "demo-roll-night",
+		name: "夜色",
+		photos: [
+			{
+				id: "demo-2",
+				title: "河岸",
+				description: null,
+				imageUrl: "https://picsum.photos/seed/tinyroom-river/1600/1066",
+				createdAt: "2025-09-18T16:20:00.000Z",
+			},
+			{
+				id: "demo-4",
+				title: "夜路",
+				description: null,
+				imageUrl: "https://picsum.photos/seed/tinyroom-night/1600/1066",
+				createdAt: "2025-03-22T21:10:00.000Z",
+			},
+			{
+				id: "demo-5",
+				title: "雨停",
+				description: null,
+				imageUrl: "https://picsum.photos/seed/tinyroom-rain/1600/1066",
+				createdAt: "2024-12-14T14:05:00.000Z",
+			},
+		],
 	},
 ];
+
+/** Group flat photos into rolls by album. Loose shots form a trailing "散片" roll. */
+export function groupPhotosIntoRolls(photos: GalleryPhoto[]): GalleryRoll[] {
+	if (!photos.length) return [];
+
+	const byAlbum = new Map<string, GalleryRoll>();
+	const loose: GalleryPhoto[] = [];
+
+	for (const photo of photos) {
+		const albumId = photo.albumId ?? null;
+		if (!albumId) {
+			loose.push(photo);
+			continue;
+		}
+		const existing = byAlbum.get(albumId);
+		if (existing) {
+			existing.photos.push(photo);
+		} else {
+			byAlbum.set(albumId, {
+				id: albumId,
+				name: photo.albumName?.trim() || "未命名卷",
+				photos: [photo],
+			});
+		}
+	}
+
+	const rolls = Array.from(byAlbum.values()).map((roll) => ({
+		...roll,
+		photos: [...roll.photos].sort(
+			(a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+		),
+	}));
+
+	rolls.sort((a, b) => {
+		const aTime = new Date(a.photos[0]?.createdAt ?? 0).getTime();
+		const bTime = new Date(b.photos[0]?.createdAt ?? 0).getTime();
+		return bTime - aTime;
+	});
+
+	if (loose.length) {
+		rolls.push({
+			id: LOOSE_ROLL_ID,
+			name: LOOSE_ROLL_NAME,
+			photos: [...loose].sort(
+				(a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+			),
+		});
+	}
+
+	return rolls;
+}
+
+type RGB = [number, number, number];
 
 function shortDate(iso: string) {
 	const d = new Date(iso);
@@ -77,91 +154,544 @@ function shortDate(iso: string) {
 	return `${y}.${m}.${day}`;
 }
 
-export function Darkroom({ photos }: { photos: GalleryPhoto[] }) {
-	const source = photos.length > 0 ? photos : DEMO_PHOTOS;
-	const isDemo = photos.length === 0;
+function sampleAverageColor(url: string): Promise<RGB> {
+	return new Promise((resolve) => {
+		const img = new window.Image();
+		img.crossOrigin = "anonymous";
+		img.decoding = "async";
+		img.onload = () => {
+			try {
+				const size = 24;
+				const canvas = document.createElement("canvas");
+				canvas.width = size;
+				canvas.height = size;
+				const ctx = canvas.getContext("2d", { willReadFrequently: true });
+				if (!ctx) {
+					resolve([180, 120, 80]);
+					return;
+				}
+				ctx.drawImage(img, 0, 0, size, size);
+				const { data } = ctx.getImageData(0, 0, size, size);
+				let r = 0;
+				let g = 0;
+				let b = 0;
+				let n = 0;
+				for (let i = 0; i < data.length; i += 4) {
+					if (data[i + 3] < 16) continue;
+					r += data[i];
+					g += data[i + 1];
+					b += data[i + 2];
+					n++;
+				}
+				if (!n) {
+					resolve([180, 120, 80]);
+					return;
+				}
+				const lift = (v: number) => Math.min(255, Math.round((v / n) * 0.72 + 48));
+				resolve([lift(r), lift(g), lift(b)]);
+			} catch {
+				resolve([180, 120, 80]);
+			}
+		};
+		img.onerror = () => resolve([180, 120, 80]);
+		img.src = url;
+	});
+}
+
+export function Darkroom({
+	rolls: rollsProp,
+	photos,
+}: {
+	rolls?: GalleryRoll[];
+	/** @deprecated prefer rolls; flat list is grouped into one roll */
+	photos?: GalleryPhoto[];
+}) {
+	const rolls = useMemo(() => {
+		if (rollsProp && rollsProp.length > 0) return rollsProp;
+		if (photos && photos.length > 0) {
+			const grouped = groupPhotosIntoRolls(photos);
+			return grouped.length > 0 ? grouped : DEMO_ROLLS;
+		}
+		return DEMO_ROLLS;
+	}, [rollsProp, photos]);
+
 	const { resolvedTheme } = useTheme();
 	const dark = resolvedTheme !== "light";
 	const hotkeys = useHotkeysOptional();
 
+	const [rollIndex, setRollIndex] = useState(0);
 	const [index, setIndex] = useState(0);
 	const [developed, setDeveloped] = useState(false);
 	const [dragging, setDragging] = useState(false);
 	const [hoverId, setHoverId] = useState<string | null>(null);
-	const [tx, setTx] = useState(0);
+	const [glow, setGlow] = useState<RGB>([196, 92, 42]);
+	const [ready, setReady] = useState<Record<string, boolean>>({});
+	const [rolling, setRolling] = useState(false);
 
 	const stageRef = useRef<HTMLDivElement>(null);
 	const trackRef = useRef<HTMLDivElement>(null);
-	const baseTx = useRef(0);
-	const dragRef = useRef<{ x: number; origin: number; moved: boolean } | null>(null);
+	const stripRef = useRef<HTMLDivElement>(null);
+	const xTo = useRef<((v: number) => gsap.core.Tween) | null>(null);
+	const xPos = useRef(0);
+	const dragRef = useRef<{
+		pointerId: number;
+		startX: number;
+		origin: number;
+		moved: boolean;
+		lastX: number;
+	} | null>(null);
 	const developTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const centerRaf = useRef(0);
 	const reduceMotion = useRef(false);
 	const skipClick = useRef(false);
+	const colorCache = useRef(new Map<string, RGB>());
+	const firstFrame = useRef(true);
+	const wheelLock = useRef(false);
+	const indexRef = useRef(0);
+	const rollIndexRef = useRef(0);
+	const rollBusy = useRef(false);
+	const pendingDir = useRef(0);
+	const mountedRoll = useRef<string | null>(null);
 
+	const safeRollIndex = Math.min(rollIndex, Math.max(0, rolls.length - 1));
+	const roll = rolls[safeRollIndex] ?? rolls[0];
+	const source = roll?.photos ?? [];
 	const current = source[index] ?? source[0];
+	const multiRoll = rolls.length > 1;
 	const frameNo = useMemo(() => String(index + 1).padStart(2, "0"), [index]);
-	const sprocketCount = Math.max(28, source.length * 6);
+	const rollNo = useMemo(
+		() => String(safeRollIndex + 1).padStart(2, "0"),
+		[safeRollIndex],
+	);
+	indexRef.current = index;
+	rollIndexRef.current = safeRollIndex;
+
+	// Keep roll/index in range if rolls change.
+	useEffect(() => {
+		if (rollIndex !== safeRollIndex) setRollIndex(safeRollIndex);
+		if (index >= source.length) setIndex(Math.max(0, source.length - 1));
+	}, [index, rollIndex, safeRollIndex, source.length]);
+
+	const markReady = useCallback((id: string) => {
+		setReady((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
+	}, []);
+
+	const readMetrics = useCallback(() => {
+		// CSS vars are calc() expressions — parseFloat cannot resolve them.
+		// Measure --film-h via .film-base (height: var(--film-h)), then apply the same ratios as CSS.
+		const base = trackRef.current?.querySelector<HTMLElement>(".film-base");
+		const measured = base?.getBoundingClientRect().height ?? 0;
+		const filmH = measured > 40
+			? measured
+			: Math.min(window.innerHeight * 0.8, 860);
+		const frameH = filmH * 0.72;
+		const activeH = filmH * 0.84;
+		return {
+			frameH,
+			activeH,
+			frameW: frameH * 1.5,
+			activeW: activeH * 1.5,
+		};
+	}, []);
+
+	const bindXTo = useCallback((track: HTMLElement) => {
+		xTo.current = gsap.quickTo(track, "x", {
+			duration: 0.58,
+			ease: "power3.out",
+		});
+	}, []);
+
+	const setTrackX = useCallback(
+		(x: number, animate: boolean) => {
+			const track = trackRef.current;
+			if (!track) return;
+			xPos.current = x;
+			if (!animate || reduceMotion.current) {
+				gsap.set(track, { x });
+				return;
+			}
+			if (!xTo.current) bindXTo(track);
+			xTo.current?.(x);
+		},
+		[bindXTo],
+	);
+
+	/** Stable center measurement from live geometry (transform-safe). */
+	const measureCenterX = useCallback((id: string) => {
+		const stage = stageRef.current;
+		const track = trackRef.current;
+		if (!stage || !track) return null;
+		const el = track.querySelector<HTMLElement>(`[data-frame="${id}"]`);
+		if (!el) return null;
+		const stageRect = stage.getBoundingClientRect();
+		const elRect = el.getBoundingClientRect();
+		const currentX = Number(gsap.getProperty(track, "x")) || 0;
+		const frameCenter = elRect.left + elRect.width / 2;
+		const stageCenter = stageRect.left + stageRect.width / 2;
+		return currentX + (stageCenter - frameCenter);
+	}, []);
+
+	/**
+	 * GSAP-driven frame switch:
+	 * animate frame widths/heights (no CSS layout transition),
+	 * and lock the active frame to stage center every tick.
+	 */
+	const animateToIndex = useCallback(
+		(next: number, opts?: { immediate?: boolean; onComplete?: () => void }) => {
+			const track = trackRef.current;
+			const stage = stageRef.current;
+			if (!track || !stage) return;
+
+			const frames = Array.from(
+				track.querySelectorAll<HTMLElement>("[data-frame]"),
+			);
+			if (!frames.length) return;
+
+			const { frameW, activeW, frameH, activeH } = readMetrics();
+			const immediate = Boolean(opts?.immediate) || reduceMotion.current;
+			const target = frames[next] ?? frames[0];
+			const targetId = target?.dataset.frame;
+			if (!targetId) return;
+
+			// Kill prior layout tweens so switches don't stack.
+			frames.forEach((el) => {
+				gsap.killTweensOf(el);
+				const wrap = el.querySelector<HTMLElement>(".film-frame-image-wrap");
+				if (wrap) gsap.killTweensOf(wrap);
+			});
+			gsap.killTweensOf(track);
+
+			const applySizes = (el: HTMLElement, active: boolean, animate: boolean) => {
+				const wrap = el.querySelector<HTMLElement>(".film-frame-image-wrap");
+				const w = active ? activeW : frameW;
+				const h = active ? activeH : frameH;
+				if (!animate) {
+					gsap.set(el, { width: w });
+					if (wrap) gsap.set(wrap, { height: h });
+					return;
+				}
+				gsap.to(el, {
+					width: w,
+					duration: 0.58,
+					ease: "power3.out",
+					overwrite: "auto",
+				});
+				if (wrap) {
+					gsap.to(wrap, {
+						height: h,
+						duration: 0.58,
+						ease: "power3.out",
+						overwrite: "auto",
+					});
+				}
+			};
+
+			const fromX = Number(gsap.getProperty(track, "x")) || xPos.current || 0;
+
+			if (immediate) {
+				frames.forEach((el, i) => applySizes(el, i === next, false));
+				const x = measureCenterX(targetId);
+				if (x != null) {
+					xPos.current = x;
+					gsap.set(track, { x });
+				}
+				bindXTo(track);
+				opts?.onComplete?.();
+				return;
+			}
+
+			// Measure destination with final sizes, then restore start sizes and tween both.
+			// Real horizontal pan (fromX -> toX) instead of snapping the new frame to center.
+			const startSizes = frames.map((el) => {
+				const wrap = el.querySelector<HTMLElement>(".film-frame-image-wrap");
+				return {
+					el,
+					wrap,
+					w: el.getBoundingClientRect().width,
+					h: wrap?.getBoundingClientRect().height ?? frameH,
+				};
+			});
+
+			frames.forEach((el, i) => applySizes(el, i === next, false));
+			const toX = measureCenterX(targetId);
+			startSizes.forEach(({ el, wrap, w, h }) => {
+				gsap.set(el, { width: w });
+				if (wrap) gsap.set(wrap, { height: h });
+			});
+
+			if (toX == null) {
+				frames.forEach((el, i) => applySizes(el, i === next, true));
+				opts?.onComplete?.();
+				return;
+			}
+
+			frames.forEach((el, i) => applySizes(el, i === next, true));
+			xPos.current = fromX;
+			gsap.set(track, { x: fromX });
+			gsap.to(track, {
+				x: toX,
+				duration: 0.58,
+				ease: "power3.out",
+				overwrite: true,
+				onUpdate: () => {
+					xPos.current = Number(gsap.getProperty(track, "x")) || toX;
+				},
+				onComplete: () => {
+					const settled = measureCenterX(targetId);
+					if (settled != null && Math.abs(settled - toX) > 0.5) {
+						gsap.to(track, {
+							x: settled,
+							duration: 0.18,
+							ease: "power2.out",
+							onUpdate: () => {
+								xPos.current = Number(gsap.getProperty(track, "x")) || settled;
+							},
+							onComplete: () => {
+								xPos.current = settled;
+								bindXTo(track);
+								opts?.onComplete?.();
+							},
+						});
+					} else {
+						xPos.current = toX;
+						bindXTo(track);
+						opts?.onComplete?.();
+					}
+				},
+			});
+		},
+		[bindXTo, measureCenterX, readMetrics],
+	);
+
+	useEffect(() => {
+		const track = trackRef.current;
+		if (!track) return;
+		gsap.set(track, { x: 0, force3D: true });
+		bindXTo(track);
+		return () => {
+			xTo.current = null;
+			gsap.killTweensOf(track);
+		};
+	}, [bindXTo]);
+
+	// Center first frame + play enter animation when a roll becomes active.
+	useEffect(() => {
+		if (!roll?.id || !source[0]) return;
+		if (rolling) return;
+
+		const isSwap = mountedRoll.current != null && mountedRoll.current !== roll.id;
+		mountedRoll.current = roll.id;
+		firstFrame.current = true;
+
+		const strip = stripRef.current;
+
+		let raf2 = 0;
+		const raf1 = requestAnimationFrame(() => {
+			raf2 = requestAnimationFrame(() => {
+				// snap layout + center for the new roll
+				animateToIndex(0, { immediate: true });
+				if (!strip) {
+					pendingDir.current = 0;
+					return;
+				}
+				if (!isSwap || reduceMotion.current) {
+					gsap.set(strip, { autoAlpha: 1, scale: 1, clearProps: "filter,x" });
+					pendingDir.current = 0;
+					return;
+				}
+				gsap.fromTo(
+					strip,
+					{ autoAlpha: 0.1, scale: 0.988 },
+					{
+						autoAlpha: 1,
+						scale: 1,
+						duration: 0.42,
+						ease: "power3.out",
+						onComplete: () => {
+							animateToIndex(0, { immediate: true });
+							pendingDir.current = 0;
+						},
+					},
+				);
+			});
+		});
+
+		return () => {
+			cancelAnimationFrame(raf1);
+			cancelAnimationFrame(raf2);
+		};
+	}, [roll?.id, rolling, animateToIndex, source[0]?.id, source.length]);
 
 	const goTo = useCallback(
 		(next: number) => {
+			if (rollBusy.current) return;
 			const clamped = Math.max(0, Math.min(source.length - 1, next));
-			if (clamped === index) return;
+			if (clamped === indexRef.current) {
+				animateToIndex(clamped);
+				return;
+			}
 			setIndex(clamped);
 		},
-		[index, source.length],
+		[animateToIndex, source.length],
 	);
 
-	const goBy = useCallback((delta: number) => goTo(index + delta), [goTo, index]);
+	const goBy = useCallback((delta: number) => goTo(indexRef.current + delta), [goTo]);
 
-	const centerActive = useCallback(() => {
-		const stage = stageRef.current;
-		const track = trackRef.current;
-		if (!stage || !track || !current) return;
-		const el = track.querySelector<HTMLElement>(`[data-frame="${current.id}"]`);
-		if (!el) return;
-		const next = stage.clientWidth / 2 - (el.offsetLeft + el.offsetWidth / 2);
-		baseTx.current = next;
-		setTx(next);
-	}, [current]);
+	const goToRoll = useCallback(
+		(next: number) => {
+			if (rolls.length <= 1) return;
+			const clamped = Math.max(0, Math.min(rolls.length - 1, next));
+			if (clamped === rollIndexRef.current) return;
+			if (rollBusy.current) return;
 
-	// B&W → color
+			const dir = clamped > rollIndexRef.current ? 1 : -1;
+			pendingDir.current = dir;
+			rollBusy.current = true;
+			setRolling(true);
+
+			const strip = stripRef.current;
+			const track = trackRef.current;
+
+			let done = false;
+			const finish = () => {
+				if (done) return;
+				done = true;
+				setIndex(0);
+				setDeveloped(false);
+				setHoverId(null);
+				setRollIndex(clamped);
+				requestAnimationFrame(() => {
+					setRolling(false);
+					rollBusy.current = false;
+				});
+			};
+
+			if (!strip || reduceMotion.current) {
+				finish();
+				return;
+			}
+
+			gsap.killTweensOf(strip);
+			if (track) gsap.killTweensOf(track);
+			const safety = window.setTimeout(finish, 520);
+			gsap.to(strip, {
+				autoAlpha: 0.08,
+				scale: 0.988,
+				duration: 0.24,
+				ease: "power2.in",
+				onComplete: () => {
+					window.clearTimeout(safety);
+					finish();
+				},
+			});
+		},
+		[rolls.length],
+	);
+
+	const goRollBy = useCallback(
+		(delta: number) => goToRoll(rollIndexRef.current + delta),
+		[goToRoll],
+	);
+
+	const beginDevelop = useCallback(
+		(opts?: { force?: boolean }) => {
+			const id = current?.id;
+			if (!id) return;
+			if (!ready[id] && !opts?.force) return;
+			if (developTimer.current) clearTimeout(developTimer.current);
+			// Restart bloom so Space always has a visible response.
+			setDeveloped(false);
+			developTimer.current = setTimeout(() => {
+				setDeveloped(true);
+			}, reduceMotion.current ? 20 : opts?.force ? 50 : 90);
+		},
+		[current?.id, ready],
+	);
+
+	// Drop color when the frame changes; bloom waits until pan settles.
 	useEffect(() => {
 		reduceMotion.current =
 			typeof window !== "undefined" &&
 			window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-		setDeveloped(false);
 		if (developTimer.current) clearTimeout(developTimer.current);
-		developTimer.current = setTimeout(
-			() => setDeveloped(true),
-			reduceMotion.current ? 0 : 560,
-		);
+		setDeveloped(false);
+		firstFrame.current = false;
 		return () => {
 			if (developTimer.current) clearTimeout(developTimer.current);
 		};
-	}, [index, current?.id]);
-
-	// Dynamic center — measure after layout & after scale settles
-	useLayoutEffect(() => {
-		centerActive();
-	}, [centerActive, source.length, developed]);
+	}, [index, current?.id, roll?.id]);
 
 	useEffect(() => {
-		const onResize = () => centerActive();
-		window.addEventListener("resize", onResize);
-		// re-center mid-transition when active frame width expands
-		const t1 = window.setTimeout(centerActive, 180);
-		const t2 = window.setTimeout(centerActive, 420);
-		const t3 = window.setTimeout(centerActive, 700);
+		if (!current) return;
+		let cancelled = false;
+		const cached = colorCache.current.get(current.imageUrl);
+		if (cached) {
+			setGlow(cached);
+			return;
+		}
+		sampleAverageColor(current.imageUrl).then((rgb) => {
+			if (cancelled) return;
+			colorCache.current.set(current.imageUrl, rgb);
+			setGlow(rgb);
+		});
 		return () => {
-			window.removeEventListener("resize", onResize);
-			window.clearTimeout(t1);
-			window.clearTimeout(t2);
-			window.clearTimeout(t3);
+			cancelled = true;
 		};
-	}, [centerActive, index]);
+	}, [current?.imageUrl, current]);
 
-	// One key path only. Do not also register key:Arrow* on the hotkey
-	// provider, or both fire and each arrow press skips two frames.
+	// Drive GSAP pan on index change; start bloom mid-slide so it overlaps the move.
+	useEffect(() => {
+		if (!current || rolling || rollBusy.current) return;
+		let cancelled = false;
+		let midTimer = 0;
+		let raf2 = 0;
+		let developedOnce = false;
+		const tryDevelop = () => {
+			if (cancelled || developedOnce) return;
+			if (!(ready[current.id] || reduceMotion.current)) return;
+			developedOnce = true;
+			beginDevelop();
+		};
+		const raf1 = requestAnimationFrame(() => {
+			raf2 = requestAnimationFrame(() => {
+				animateToIndex(index, {
+					// Fallback if image becomes ready only after settle.
+					onComplete: () => {
+						if (cancelled || developedOnce) return;
+						if (ready[current.id]) {
+							developedOnce = true;
+							beginDevelop();
+						}
+					},
+				});
+				// Bloom while still sliding (~40% into the 0.58s pan) — less staged.
+				midTimer = window.setTimeout(tryDevelop, reduceMotion.current ? 40 : 230);
+			});
+		});
+		return () => {
+			cancelled = true;
+			cancelAnimationFrame(raf1);
+			cancelAnimationFrame(raf2);
+			window.clearTimeout(midTimer);
+		};
+	}, [animateToIndex, beginDevelop, current, index, ready, rolling]);
+
+	// Image finished decoding after the mid-slide window — still develop once ready.
+	useEffect(() => {
+		const id = current?.id;
+		if (!id || !ready[id] || developed || rolling || rollBusy.current) return;
+		const t = window.setTimeout(() => {
+			if (!rollBusy.current) beginDevelop();
+		}, 280);
+		return () => window.clearTimeout(t);
+	}, [beginDevelop, current?.id, developed, ready, rolling]);
+
+	useEffect(() => {
+		const onResize = () => animateToIndex(indexRef.current, { immediate: true });
+		window.addEventListener("resize", onResize);
+		return () => window.removeEventListener("resize", onResize);
+	}, [animateToIndex]);
+
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			if (hotkeys?.open) return;
@@ -175,9 +705,15 @@ export function Darkroom({ photos }: { photos: GalleryPhoto[] }) {
 			} else if (e.key === "ArrowRight") {
 				e.preventDefault();
 				goBy(1);
-			} else if (e.key === " ") {
+			} else if (e.key === "ArrowUp" || e.key === "[") {
 				e.preventDefault();
-				setDeveloped(true);
+				goRollBy(-1);
+			} else if (e.key === "ArrowDown" || e.key === "]") {
+				e.preventDefault();
+				goRollBy(1);
+			} else if (e.key === " " || e.code === "Space") {
+				e.preventDefault();
+				beginDevelop({ force: true });
 			} else if (e.key === "Home") {
 				e.preventDefault();
 				goTo(0);
@@ -188,79 +724,105 @@ export function Darkroom({ photos }: { photos: GalleryPhoto[] }) {
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [goBy, goTo, hotkeys?.open, source.length]);
+	}, [beginDevelop, goBy, goRollBy, goTo, hotkeys?.open, source.length]);
 
-	const wheelLock = useRef(false);
 	const onWheel = (e: ReactWheelEvent) => {
+		if (rollBusy.current) return;
+		// Default: scroll frames. Shift+wheel switches rolls when multi-roll.
+		const preferRoll = multiRoll && e.shiftKey;
 		const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
 		if (Math.abs(delta) < 8 || wheelLock.current) return;
 		e.preventDefault();
 		wheelLock.current = true;
-		goBy(delta > 0 ? 1 : -1);
+		if (preferRoll) goRollBy(delta > 0 ? 1 : -1);
+		else goBy(delta > 0 ? 1 : -1);
 		window.setTimeout(() => {
 			wheelLock.current = false;
 		}, 280);
 	};
 
-	// snap nearest frame after free pan settles
 	const snapNearest = useCallback(() => {
 		const stage = stageRef.current;
 		const track = trackRef.current;
 		if (!stage || !track) return;
-		const mid = stage.clientWidth / 2;
+		const stageRect = stage.getBoundingClientRect();
+		const mid = stageRect.left + stageRect.width / 2;
 		let best = 0;
 		let bestDist = Number.POSITIVE_INFINITY;
 		const frames = track.querySelectorAll<HTMLElement>("[data-frame]");
 		frames.forEach((el, i) => {
-			const center = el.offsetLeft + el.offsetWidth / 2 + baseTx.current;
+			const rect = el.getBoundingClientRect();
+			const center = rect.left + rect.width / 2;
 			const dist = Math.abs(center - mid);
 			if (dist < bestDist) {
 				bestDist = dist;
 				best = i;
 			}
 		});
-		if (best !== index) goTo(best);
-		else centerActive();
-	}, [centerActive, goTo, index]);
+		if (best !== indexRef.current) goTo(best);
+		else animateToIndex(best);
+	}, [animateToIndex, goTo]);
 
 	const onPointerDown = (e: ReactPointerEvent) => {
+		if (rollBusy.current) return;
 		const stage = stageRef.current;
-		if (!stage) return;
-		dragRef.current = { x: e.clientX, origin: baseTx.current, moved: false };
+		const track = trackRef.current;
+		if (!stage || !track) return;
+		const currentX = Number(gsap.getProperty(track, "x")) || 0;
+		xPos.current = currentX;
+		gsap.killTweensOf(track);
+		gsap.set(track, { x: currentX });
+		// layout tweens continue; only pan is grabbed
+		dragRef.current = {
+			pointerId: e.pointerId,
+			startX: e.clientX,
+			origin: currentX,
+			moved: false,
+			lastX: e.clientX,
+		};
 		setDragging(true);
 		stage.setPointerCapture(e.pointerId);
 	};
 
 	const onPointerMove = (e: ReactPointerEvent) => {
 		const drag = dragRef.current;
-		if (!drag) return;
-		const dx = e.clientX - drag.x;
+		const track = trackRef.current;
+		const stage = stageRef.current;
+		if (!drag || !track || drag.pointerId !== e.pointerId) return;
+		const dx = e.clientX - drag.startX;
 		if (Math.abs(dx) > 4) {
 			drag.moved = true;
 			skipClick.current = true;
 		}
 		const next = drag.origin + dx;
-		baseTx.current = next;
-		setTx(next);
+		xPos.current = next;
+		gsap.set(track, { x: next });
+		const vel = e.clientX - drag.lastX;
+		drag.lastX = e.clientX;
+		if (stage) {
+			const prev = Number.parseFloat(stage.style.getPropertyValue("--film-sheen") || "48");
+			stage.style.setProperty("--film-sheen", `${Math.max(18, Math.min(82, prev + vel * 0.35))}%`);
+		}
 	};
 
 	const onPointerUp = (e: ReactPointerEvent) => {
 		const stage = stageRef.current;
+		const drag = dragRef.current;
+		if (!drag || drag.pointerId !== e.pointerId) return;
 		if (stage?.hasPointerCapture(e.pointerId)) {
 			stage.releasePointerCapture(e.pointerId);
 		}
-		const moved = dragRef.current?.moved;
+		const moved = drag.moved;
 		dragRef.current = null;
 		setDragging(false);
+		if (stage) stage.style.setProperty("--film-sheen", "48%");
 		if (moved) snapNearest();
 		requestAnimationFrame(() => {
-			setTimeout(() => {
-				skipClick.current = false;
-			}, 0);
+			skipClick.current = false;
 		});
 	};
 
-	if (!current) {
+	if (!roll || !current) {
 		return (
 			<div className={cn("darkroom", dark ? "darkroom-dark" : "darkroom-light")}>
 				<div className="darkroom-empty">还没有留下的瞬间。</div>
@@ -268,38 +830,51 @@ export function Darkroom({ photos }: { photos: GalleryPhoto[] }) {
 		);
 	}
 
-	const ease = reduceMotion.current
-		? "none"
-		: dragging
-			? "none"
-			: "transform 0.72s cubic-bezier(0.16, 1, 0.3, 1)";
+	const roomStyle = {
+		"--room-glow": `${glow[0]}, ${glow[1]}, ${glow[2]}`,
+	} as CSSProperties;
 
 	return (
-		<div className={cn("darkroom", dark ? "darkroom-dark" : "darkroom-light")}>
+		<div
+			className={cn(
+				"darkroom",
+				dark ? "darkroom-dark" : "darkroom-light",
+				developed && "is-room-lit",
+			)}
+			style={roomStyle}
+		>
 			<div className="darkroom-wash" aria-hidden />
+			<div className="darkroom-ambient" aria-hidden />
 			<div className="darkroom-vignette" aria-hidden />
 			<div className="darkroom-grain" aria-hidden />
-			<div className="darkroom-focus-glow" aria-hidden />
 
 			<header className="darkroom-chrome">
-				<div className="darkroom-brand">
-					<span className="darkroom-brand-mark">tiny.room</span>
-					<span className="darkroom-brand-sep" />
-					<span className="darkroom-brand-room">暗房</span>
+				<div className="darkroom-chrome-row">
+					<div className="darkroom-brand">
+						<span className="darkroom-brand-mark">tiny.room</span>
+						<span className="darkroom-brand-sep" />
+						<span className="darkroom-brand-room">暗房</span>
+					</div>
+
+					<div className={cn("darkroom-title", (developed || ready[current.id]) && "is-shown")}>
+						<span className="darkroom-title-text">{current.title || "未命名"}</span>
+					</div>
+
+					<div className="darkroom-meter">
+						<span className="darkroom-frame-no">{frameNo}</span>
+						<span className="darkroom-frame-total">
+							/ {String(source.length).padStart(2, "0")}
+						</span>
+						<span className="darkroom-date">{shortDate(current.createdAt)}</span>
+					</div>
 				</div>
-				<div className="darkroom-meter">
-					<span className="darkroom-frame-no">{frameNo}</span>
-					<span className="darkroom-frame-total">
-						/ {String(source.length).padStart(2, "0")}
-					</span>
-					{isDemo && <span className="darkroom-demo">demo</span>}
-				</div>
+
 			</header>
 
-			{/* full-height film stage */}
 			<div
 				ref={stageRef}
-				className={cn("film-stage", dragging && "is-dragging")}
+				className={cn("film-stage", dragging && "is-dragging", rolling && "is-rolling")}
+				style={{ "--film-sheen": "48%" } as CSSProperties}
 				onWheel={onWheel}
 				onPointerDown={onPointerDown}
 				onPointerMove={onPointerMove}
@@ -310,122 +885,128 @@ export function Darkroom({ photos }: { photos: GalleryPhoto[] }) {
 				<div className="film-mask film-mask-right" aria-hidden />
 				<div className="film-focus-rail" aria-hidden />
 
-				<div
-					ref={trackRef}
-					className="film-track"
-					style={{
-						transform: `translate3d(${tx}px, 0, 0)`,
-						transition: ease,
-					}}
-					role="listbox"
-					aria-label="胶卷"
-					aria-activedescendant={`frame-${current.id}`}
-				>
-					<div className="film-base">
-						<div className="film-sheen" aria-hidden />
+				<div ref={stripRef} className="film-strip">
+					<div
+						ref={trackRef}
+						className="film-track"
+						role="listbox"
+						aria-label={`${roll.name} 胶卷`}
+						aria-activedescendant={`frame-${current.id}`}
+					>
+						<div className="film-base">
+							<div className="film-sheen" aria-hidden />
+							<div className="film-edge-hi film-edge-hi-top" aria-hidden />
+							<div className="film-edge-hi film-edge-hi-bottom" aria-hidden />
 
-						<div className="film-sprockets film-sprockets-top" aria-hidden>
-							{Array.from({ length: sprocketCount }, (_, i) => (
-								<span key={`t-${i}`} className="film-sprocket" />
-							))}
-						</div>
+								<div className="film-sprockets film-sprockets-top" aria-hidden />
 
-						<div className="film-frames">
-							<div className="film-leader" aria-hidden>
-								<span>135</span>
-							</div>
+							<div className="film-frames">
+								<div className="film-leader" aria-hidden>
+									<span className="film-leader-burn" />
+									<span>135</span>
+								</div>
 
-							{source.map((photo, i) => {
-								const active = i === index;
-								const dist = Math.abs(i - index);
-								const near = dist === 1;
-								const far = dist >= 2;
-								const hovered = hoverId === photo.id;
-								return (
-									<button
-										key={photo.id}
-										id={`frame-${photo.id}`}
-										type="button"
-										role="option"
-										aria-selected={active}
-										aria-label={photo.title || `第 ${i + 1} 格`}
-										data-frame={photo.id}
-										className={cn(
-											"film-frame",
-											active && "is-active",
-											active && developed && "is-developed",
-											near && "is-near",
-											far && "is-far",
-											hovered && !active && "is-hover",
-										)}
-										onMouseEnter={() => setHoverId(photo.id)}
-										onMouseLeave={() => setHoverId(null)}
-										onFocus={() => setHoverId(photo.id)}
-										onBlur={() => setHoverId(null)}
-										onClick={() => {
-											if (skipClick.current || dragging) return;
-											if (active) {
-												setDeveloped(true);
-												return;
-											}
-											goTo(i);
-										}}
-									>
-										<span className="film-frame-gate">
-											<span className="film-frame-image-wrap">
-												<Image
-													src={photo.imageUrl}
-													alt=""
-													fill
-													sizes={active ? "70vw" : "36vw"}
-													className="film-frame-image"
-													priority={active || near}
-													unoptimized={photo.imageUrl.includes("picsum.photos")}
-												/>
-												<span className="film-frame-grade" aria-hidden />
+								{source.map((photo, i) => {
+									const active = i === index;
+									const ad = Math.abs(i - index);
+									const near = ad === 1;
+									const far = ad >= 2;
+									const hovered = hoverId === photo.id;
+									const loaded = Boolean(ready[photo.id]);
+									return (
+										<button
+											key={photo.id}
+											id={`frame-${photo.id}`}
+											type="button"
+											role="option"
+											aria-selected={active}
+											aria-label={photo.title || `第 ${i + 1} 格`}
+											data-frame={photo.id}
+											className={cn(
+												"film-frame",
+												active && "is-active",
+												active && developed && loaded && "is-developed",
+												near && "is-near",
+												far && "is-far",
+												hovered && !active && "is-hover",
+												loaded && "is-loaded",
+											)}
+											onMouseEnter={() => setHoverId(photo.id)}
+											onMouseLeave={() => setHoverId(null)}
+											onFocus={() => setHoverId(photo.id)}
+											onBlur={() => setHoverId(null)}
+											onClick={() => {
+												if (skipClick.current || dragging || rolling) return;
+												if (active) {
+													if (loaded) beginDevelop({ force: true });
+													return;
+												}
+												goTo(i);
+											}}
+										>
+											<span className="film-frame-gate">
+												<span className="film-frame-image-wrap">
+													{/* mono base — always present once loaded; never removed */}
+													<Image
+														src={photo.imageUrl}
+														alt=""
+														fill
+														sizes="(max-width: 900px) 86vw, 52vw"
+														className="film-frame-image film-frame-bw"
+														priority={active || near}
+														loading={active || near || ad <= 2 ? "eager" : "lazy"}
+														unoptimized={photo.imageUrl.includes("picsum.photos")}
+														draggable={false}
+														onLoad={() => markReady(photo.id)}
+														onLoadingComplete={() => markReady(photo.id)}
+													/>
+													{/*
+														color bloom from center via radial mask.
+														Only mount when loaded so we never mask an empty decode.
+														Mono stays under it forever — no black hole.
+													*/}
+													{loaded && ad <= 2 && (
+														<Image
+															src={photo.imageUrl}
+															alt=""
+															fill
+															sizes="(max-width: 900px) 86vw, 52vw"
+															className="film-frame-image film-frame-color"
+															priority={active}
+															draggable={false}
+															unoptimized={photo.imageUrl.includes("picsum.photos")}
+														/>
+													)}
+													<span className="film-frame-grade" aria-hidden />
+												</span>
 											</span>
-										</span>
-										<span className="film-frame-index" aria-hidden>
-											{String(i + 1).padStart(2, "0")}
-										</span>
-									</button>
-								);
-							})}
+											<span className="film-frame-index" aria-hidden>
+												{String(i + 1).padStart(2, "0")}
+											</span>
+										</button>
+									);
+								})}
 
-							<div className="film-leader film-trailer" aria-hidden>
-								<span>END</span>
+								<div className="film-leader film-trailer" aria-hidden>
+									<span className="film-leader-burn" />
+									<span>END</span>
+								</div>
 							</div>
-						</div>
 
-						<div className="film-sprockets film-sprockets-bottom" aria-hidden>
-							{Array.from({ length: sprocketCount }, (_, i) => (
-								<span key={`b-${i}`} className="film-sprocket" />
-							))}
-						</div>
+								<div className="film-sprockets film-sprockets-bottom" aria-hidden />
 
-						<div className="film-rebate" aria-hidden>
-							<span>TINY ROOM · 135</span>
-							<span>
-								{frameNo} · {String(source.length).padStart(2, "0")}
-							</span>
+							<div className="film-rebate" aria-hidden>
+								<span>
+									TINY ROOM · {rollNo}/{String(rolls.length).padStart(2, "0")} · {roll.name}
+								</span>
+								<span>
+									{frameNo} · {String(source.length).padStart(2, "0")}
+								</span>
+							</div>
 						</div>
 					</div>
 				</div>
 			</div>
-
-			<footer className={cn("film-caption", developed && "is-shown")}>
-				<div className="film-caption-line">
-					{current.title ? (
-						<h1 className="film-caption-title">{current.title}</h1>
-					) : (
-						<h1 className="film-caption-title is-muted">未命名</h1>
-					)}
-					<span className="film-caption-date">{shortDate(current.createdAt)}</span>
-				</div>
-				{current.description && (
-					<p className="film-caption-text">{current.description}</p>
-				)}
-			</footer>
 		</div>
 	);
 }
