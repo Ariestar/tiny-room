@@ -921,23 +921,21 @@ body {
   width: var(--frame-w);
   cursor: pointer;
   color: rgba(240, 231, 216, 0.4);
-  transform: scale(0.94);
+  /* no per-frame scale float — the whole strip advances into the gate */
+  transform: none;
   transform-origin: center center;
-  /* width is GSAP-driven; scale/opacity match the 0.58s flip */
   transition:
-    transform 0.58s cubic-bezier(0.215, 0.61, 0.355, 1),
-    color 0.4s ease,
-    opacity 0.58s cubic-bezier(0.215, 0.61, 0.355, 1);
-  opacity: 0.88;
+    color 0.35s ease,
+    opacity 0.4s ease;
+  opacity: 0.86;
 }
 
 .film-frame.is-far {
-  opacity: 0.62;
+  opacity: 0.6;
 }
 
 .film-frame.is-near {
-  transform: scale(0.97);
-  opacity: 0.94;
+  opacity: 0.92;
   color: rgba(240, 231, 216, 0.58);
 }
 
@@ -947,8 +945,7 @@ body {
 }
 
 .film-frame.is-active {
-  /* width/height fully GSAP-driven — class only owns visual state */
-  transform: scale(1);
+  /* gate size is GSAP width/height only — no floating scale pop */
   opacity: 1;
   color: #f3e7c8;
   z-index: 2;
@@ -1075,13 +1072,13 @@ body {
 .film-frame.is-active.is-developed.is-loaded .film-frame-color {
   opacity: 1;
   transform: scale(1.02);
-  -webkit-mask-size: 420% 420%;
-  mask-size: 420% 420%;
+  -webkit-mask-size: 1000% 1000%;
+  mask-size: 1000% 1000%;
   transition:
     opacity 0.22s ease,
-    transform 1.55s cubic-bezier(0.12, 0.75, 0.18, 1),
-    -webkit-mask-size 1.75s cubic-bezier(0.08, 0.7, 0.16, 1),
-    mask-size 1.75s cubic-bezier(0.08, 0.7, 0.16, 1);
+    transform 2.2s cubic-bezier(0.12, 0.75, 0.18, 1),
+    -webkit-mask-size 2.7s cubic-bezier(0.08, 0.7, 0.16, 1),
+    mask-size 2.7s cubic-bezier(0.08, 0.7, 0.16, 1);
 }
 
 .film-frame-grade {

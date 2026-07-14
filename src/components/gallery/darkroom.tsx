@@ -340,6 +340,7 @@ export function Darkroom({
 		(next: number, opts?: { immediate?: boolean; onComplete?: () => void }) => {
 			const track = trackRef.current;
 			const stage = stageRef.current;
+			const strip = stripRef.current;
 			if (!track || !stage) return;
 
 			const frames = Array.from(
@@ -353,15 +354,15 @@ export function Darkroom({
 			const targetId = target?.dataset.frame;
 			if (!targetId) return;
 
-			// Kill prior layout tweens so switches don't stack.
 			frames.forEach((el) => {
 				gsap.killTweensOf(el);
 				const wrap = el.querySelector<HTMLElement>(".film-frame-image-wrap");
 				if (wrap) gsap.killTweensOf(wrap);
 			});
 			gsap.killTweensOf(track);
+			if (strip) gsap.killTweensOf(strip);
 
-			const applySizes = (el: HTMLElement, active: boolean, animate: boolean) => {
+			const applySizes = (el: HTMLElement, active: boolean, animate: boolean, dur = 0.42) => {
 				const wrap = el.querySelector<HTMLElement>(".film-frame-image-wrap");
 				const w = active ? activeW : frameW;
 				const h = active ? activeH : frameH;
@@ -372,36 +373,36 @@ export function Darkroom({
 				}
 				gsap.to(el, {
 					width: w,
-					duration: 0.58,
-					ease: "power3.out",
+					duration: dur,
+					ease: "power2.inOut",
 					overwrite: "auto",
 				});
 				if (wrap) {
 					gsap.to(wrap, {
 						height: h,
-						duration: 0.58,
-						ease: "power3.out",
+						duration: dur,
+						ease: "power2.inOut",
 						overwrite: "auto",
 					});
 				}
 			};
 
-			const fromX = Number(gsap.getProperty(track, "x")) || xPos.current || 0;
+			const placeAt = (x: number) => {
+				xPos.current = x;
+				gsap.set(track, { x });
+			};
 
 			if (immediate) {
 				frames.forEach((el, i) => applySizes(el, i === next, false));
 				const x = measureCenterX(targetId);
-				if (x != null) {
-					xPos.current = x;
-					gsap.set(track, { x });
-				}
+				if (x != null) placeAt(x);
+				if (strip) gsap.set(strip, { scale: 1, y: 0, transformOrigin: "50% 50%" });
 				bindXTo(track);
 				opts?.onComplete?.();
 				return;
 			}
 
-			// Measure destination with final sizes, then restore start sizes and tween both.
-			// Real horizontal pan (fromX -> toX) instead of snapping the new frame to center.
+			// Measure destination with final gate sizes, then restore current sizes.
 			const startSizes = frames.map((el) => {
 				const wrap = el.querySelector<HTMLElement>(".film-frame-image-wrap");
 				return {
@@ -411,7 +412,6 @@ export function Darkroom({
 					h: wrap?.getBoundingClientRect().height ?? frameH,
 				};
 			});
-
 			frames.forEach((el, i) => applySizes(el, i === next, false));
 			const toX = measureCenterX(targetId);
 			startSizes.forEach(({ el, wrap, w, h }) => {
@@ -419,46 +419,65 @@ export function Darkroom({
 				if (wrap) gsap.set(wrap, { height: h });
 			});
 
+			const fromX = Number(gsap.getProperty(track, "x")) || xPos.current || 0;
 			if (toX == null) {
-				frames.forEach((el, i) => applySizes(el, i === next, true));
+				frames.forEach((el, i) => applySizes(el, i === next, true, 0.5));
 				opts?.onComplete?.();
 				return;
 			}
 
-			frames.forEach((el, i) => applySizes(el, i === next, true));
-			xPos.current = fromX;
-			gsap.set(track, { x: fromX });
-			gsap.to(track, {
-				x: toX,
-				duration: 0.58,
-				ease: "power3.out",
+			// Film transport: pull back → advance strip → push into gate.
+			// Whole strip moves (not a floating photo pop).
+			const host = strip ?? track;
+			gsap.set(host, { transformOrigin: "50% 50%" });
+			placeAt(fromX);
+
+			const tl = gsap.timeline({
 				overwrite: true,
-				onUpdate: () => {
-					xPos.current = Number(gsap.getProperty(track, "x")) || toX;
-				},
 				onComplete: () => {
-					const settled = measureCenterX(targetId);
-					if (settled != null && Math.abs(settled - toX) > 0.5) {
-						gsap.to(track, {
-							x: settled,
-							duration: 0.18,
-							ease: "power2.out",
-							onUpdate: () => {
-								xPos.current = Number(gsap.getProperty(track, "x")) || settled;
-							},
-							onComplete: () => {
-								xPos.current = settled;
-								bindXTo(track);
-								opts?.onComplete?.();
-							},
-						});
-					} else {
-						xPos.current = toX;
-						bindXTo(track);
-						opts?.onComplete?.();
-					}
+					placeAt(toX);
+					if (strip) gsap.set(strip, { scale: 1, y: 0 });
+					bindXTo(track);
+					opts?.onComplete?.();
 				},
 			});
+
+			// 1) pull out of gate
+			tl.to(host, {
+				scale: 0.935,
+				y: 10,
+				duration: 0.16,
+				ease: "power2.in",
+			});
+
+			// 2) advance the film while still slightly pulled back
+			tl.add(() => {
+				frames.forEach((el, i) => applySizes(el, i === next, true, 0.48));
+			}, ">-0.02");
+			tl.to(
+				track,
+				{
+					x: toX,
+					duration: 0.5,
+					ease: "power2.inOut",
+					onUpdate: () => {
+						xPos.current = Number(gsap.getProperty(track, "x")) || toX;
+					},
+				},
+				"<0.04",
+			);
+
+			// 3) push into the gate
+			tl.to(
+				host,
+				{
+					scale: 1,
+					y: 0,
+					duration: 0.22,
+					ease: "power2.out",
+				},
+				">-0.08",
+			);
 		},
 		[bindXTo, measureCenterX, readMetrics],
 	);
