@@ -914,7 +914,7 @@ body {
   filter: grayscale(0.8) contrast(1.05) brightness(0.94) saturate(0.22);
 }
 
-/* color layer: a smooth radial lens develop from center */
+/* color layer: liquid multi-ring radial lens develop from center */
 .film-frame-color {
   z-index: 1;
   filter: contrast(1.08) brightness(1.03) saturate(1.14);
@@ -922,16 +922,26 @@ body {
   -webkit-mask-image: radial-gradient(
     circle at 50% 48%,
     #000 0%,
-    #000 64%,
-    rgba(0, 0, 0, 0.5) 82%,
-    transparent 100%
+    #000 10%,
+    rgba(0, 0, 0, 0.35) 14%,
+    #000 18%,
+    rgba(0, 0, 0, 0.25) 24%,
+    #000 30%,
+    rgba(0, 0, 0, 0.18) 38%,
+    #000 46%,
+    transparent 58%
   );
   mask-image: radial-gradient(
     circle at 50% 48%,
     #000 0%,
-    #000 64%,
-    rgba(0, 0, 0, 0.5) 82%,
-    transparent 100%
+    #000 10%,
+    rgba(0, 0, 0, 0.35) 14%,
+    #000 18%,
+    rgba(0, 0, 0, 0.25) 24%,
+    #000 30%,
+    rgba(0, 0, 0, 0.18) 38%,
+    #000 46%,
+    transparent 58%
   );
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
