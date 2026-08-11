@@ -331,7 +331,6 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 			const clamped = Math.max(0, Math.min(source.length - 1, next));
 			if (clamped !== indexRef.current) {
 				indexRef.current = clamped;
-				setZoomed(false);
 				setIndex(clamped);
 			}
 		},
@@ -348,7 +347,6 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 			if (clamped === rollIndexRef.current) return;
 
 			rollBusy.current = true;
-			setZoomed(false);
 			setRolling(true);
 
 			const strip = stripRef.current;
@@ -406,7 +404,6 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 	// Develop: drop color on frame change, bloom once the pan has settled.
 	useEffect(() => {
 		setDeveloped(false);
-		setZoomed(false);
 		if (!currentReady) return;
 		const t = setTimeout(
 			() => setDeveloped(true),

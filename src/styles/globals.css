@@ -622,6 +622,7 @@ body {
   bottom: 0;
   width: min(18vw, 9rem);
   z-index: 4;
+  transition: opacity 0.55s ease;
 }
 
 .film-mask-left {
@@ -652,6 +653,7 @@ body {
     transparent 100%
   );
   opacity: 0.45;
+  transition: opacity 0.55s ease;
 }
 
 .film-strip {
@@ -912,10 +914,7 @@ body {
   filter: grayscale(0.8) contrast(1.05) brightness(0.94) saturate(0.22);
 }
 
-/*
-  color layer: liquid multi-ring radial develop from center.
-  No white stroke rings — only the color stain expanding over mono.
-*/
+/* color layer: a smooth radial lens develop from center */
 .film-frame-color {
   z-index: 1;
   filter: contrast(1.08) brightness(1.03) saturate(1.14);
@@ -923,26 +922,16 @@ body {
   -webkit-mask-image: radial-gradient(
     circle at 50% 48%,
     #000 0%,
-    #000 10%,
-    rgba(0, 0, 0, 0.35) 14%,
-    #000 18%,
-    rgba(0, 0, 0, 0.25) 24%,
-    #000 30%,
-    rgba(0, 0, 0, 0.18) 38%,
-    #000 46%,
-    transparent 58%
+    #000 64%,
+    rgba(0, 0, 0, 0.5) 82%,
+    transparent 100%
   );
   mask-image: radial-gradient(
     circle at 50% 48%,
     #000 0%,
-    #000 10%,
-    rgba(0, 0, 0, 0.35) 14%,
-    #000 18%,
-    rgba(0, 0, 0, 0.25) 24%,
-    #000 30%,
-    rgba(0, 0, 0, 0.18) 38%,
-    #000 46%,
-    transparent 58%
+    #000 64%,
+    rgba(0, 0, 0, 0.5) 82%,
+    transparent 100%
   );
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
@@ -952,6 +941,7 @@ body {
   mask-size: 0% 0%;
   transition:
     opacity 0.28s ease,
+    filter 0.7s cubic-bezier(0.16, 1, 0.3, 1),
     transform 0.7s cubic-bezier(0.16, 1, 0.3, 1),
     -webkit-mask-size 0.45s cubic-bezier(0.215, 0.61, 0.355, 1),
     mask-size 0.45s cubic-bezier(0.215, 0.61, 0.355, 1);
@@ -960,11 +950,13 @@ body {
 /* center bloom — liquid ripple develop over mono */
 .film-frame.is-active.is-developed.is-loaded .film-frame-color {
   opacity: 1;
+  filter: none;
   transform: scale(1);
   -webkit-mask-size: 420% 420%;
   mask-size: 420% 420%;
   transition:
     opacity 0.22s ease,
+    filter 1.55s cubic-bezier(0.12, 0.75, 0.18, 1),
     transform 1.55s cubic-bezier(0.12, 0.75, 0.18, 1),
     -webkit-mask-size 1.75s cubic-bezier(0.08, 0.7, 0.16, 1),
     mask-size 1.75s cubic-bezier(0.08, 0.7, 0.16, 1);
@@ -984,7 +976,7 @@ body {
 }
 
 .film-frame.is-active.is-developed .film-frame-grade {
-  opacity: 0.1;
+  opacity: 0;
   transition: opacity 1.35s ease;
 }
 
@@ -1054,6 +1046,8 @@ body {
   .film-frame-image,
   .film-frame-image-wrap,
   .film-frame-grade,
+  .film-mask,
+  .film-focus-rail,
   .film-track,
   .film-strip,
   .film-sheen,
