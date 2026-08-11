@@ -216,6 +216,7 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 	const [rollIndex, setRollIndex] = useState(0);
 	const [index, setIndex] = useState(0);
 	const [developed, setDeveloped] = useState(false);
+	const [zoomed, setZoomed] = useState(false);
 	const [dragging, setDragging] = useState(false);
 	const [hoverId, setHoverId] = useState<string | null>(null);
 	const [glow, setGlow] = useState<RGB>([196, 92, 42]);
@@ -330,6 +331,7 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 			const clamped = Math.max(0, Math.min(source.length - 1, next));
 			if (clamped !== indexRef.current) {
 				indexRef.current = clamped;
+				setZoomed(false);
 				setIndex(clamped);
 			}
 		},
@@ -346,6 +348,7 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 			if (clamped === rollIndexRef.current) return;
 
 			rollBusy.current = true;
+			setZoomed(false);
 			setRolling(true);
 
 			const strip = stripRef.current;
@@ -403,6 +406,7 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 	// Develop: drop color on frame change, bloom once the pan has settled.
 	useEffect(() => {
 		setDeveloped(false);
+		setZoomed(false);
 		if (!currentReady) return;
 		const t = setTimeout(
 			() => setDeveloped(true),
@@ -410,6 +414,11 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 		);
 		return () => clearTimeout(t);
 	}, [current?.id, currentReady]);
+
+	const toggleZoom = useCallback(() => {
+		if (!currentReady) return;
+		setZoomed((value) => !value);
+	}, [currentReady]);
 
 	/** Restart the bloom (Space / click on the active frame). */
 	const replayDevelop = useCallback(() => {
@@ -465,7 +474,7 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 				goRollBy(1);
 			} else if (e.key === " " || e.code === "Space") {
 				e.preventDefault();
-				replayDevelop();
+				if (!e.repeat) toggleZoom();
 			} else if (e.key === "Home") {
 				e.preventDefault();
 				goTo(0);
@@ -476,7 +485,7 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [goBy, goRollBy, goTo, hotkeys?.open, replayDevelop, source.length]);
+	}, [goBy, goRollBy, goTo, hotkeys?.open, source.length, toggleZoom]);
 
 	const onWheel = (e: ReactWheelEvent) => {
 		if (rollBusy.current) return;
@@ -635,6 +644,7 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 				className={cn(
 					"film-stage",
 					dragging && "is-dragging",
+					zoomed && "is-zoomed",
 					rolling && "is-rolling",
 				)}
 				style={{ "--film-sheen": "48%" } as CSSProperties}
@@ -688,6 +698,7 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 												"film-frame",
 												active && "is-active",
 												active && developed && loaded && "is-developed",
+												active && zoomed && "is-zoomed",
 												near && "is-near",
 												far && "is-far",
 												hovered && !active && "is-hover",

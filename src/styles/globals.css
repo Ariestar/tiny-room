@@ -606,6 +606,15 @@ body {
   cursor: grabbing;
 }
 
+.film-stage.is-zoomed {
+  cursor: zoom-out;
+}
+
+.film-stage.is-zoomed .film-mask,
+.film-stage.is-zoomed .film-focus-rail {
+  opacity: 0;
+}
+
 .film-mask {
   pointer-events: none;
   position: absolute;
@@ -790,7 +799,10 @@ body {
   width: var(--frame-w);
   cursor: pointer;
   color: rgba(240, 231, 216, 0.4);
+  transform: scale(1);
+  transform-origin: center center;
   transition:
+    transform 0.78s cubic-bezier(0.16, 1, 0.3, 1),
     color 0.35s ease,
     opacity 0.4s ease;
   opacity: 0.86;
@@ -816,15 +828,23 @@ body {
   z-index: 2;
 }
 
+.film-frame.is-zoomed {
+  z-index: 6;
+}
+
 .film-frame-gate {
   display: block;
+  position: relative;
   padding: calc(var(--film-h) * 0.008);
   background: var(--dr-gate);
   box-shadow:
     0 0 0 1px rgba(255, 255, 255, 0.04),
     0 0 0 2px rgba(0, 0, 0, 0.55) inset,
     0 8px 18px -10px rgba(0, 0, 0, 0.65);
-  transition: box-shadow 0.58s cubic-bezier(0.215, 0.61, 0.355, 1);
+  transform-origin: center center;
+  transition:
+    transform 0.78s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.58s cubic-bezier(0.215, 0.61, 0.355, 1);
 }
 
 .film-frame.is-active .film-frame-gate {
@@ -833,6 +853,11 @@ body {
     0 0 48px -4px rgba(var(--room-glow), 0.78),
     0 0 0 2px rgba(0, 0, 0, 0.55) inset,
     0 16px 30px -12px rgba(0, 0, 0, 0.6);
+}
+
+.film-frame.is-zoomed .film-frame-gate {
+  z-index: 6;
+  transform: scale(1.38);
 }
 
 /* image stack: mono always under color; color blooms from center */
@@ -1025,6 +1050,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .film-frame,
+  .film-frame-gate,
   .film-frame-image,
   .film-frame-image-wrap,
   .film-frame-grade,
