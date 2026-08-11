@@ -361,10 +361,8 @@ body {
   --room-glow: 196, 92, 42;
   --film-sheen: 48%;
   --film-h: min(80dvh, 860px);
-  --frame-h: calc(var(--film-h) * 0.72);
-  --frame-active-h: calc(var(--film-h) * 0.84);
+  --frame-h: calc(var(--film-h) * 0.78);
   --frame-w: calc(var(--frame-h) * 3 / 2);
-  --frame-active-w: calc(var(--frame-active-h) * 3 / 2);
   position: relative;
   display: grid;
   grid-template-rows: auto 1fr;
@@ -549,17 +547,6 @@ body {
   max-width: min(46vw, 24rem);
 }
 
-.darkroom-title-sub {
-  font-size: 0.74rem;
-  line-height: 1.4;
-  letter-spacing: 0.06em;
-  color: var(--dr-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: min(48vw, 26rem);
-}
-
 .darkroom-meter {
   display: flex;
   align-items: baseline;
@@ -579,124 +566,6 @@ body {
 
 .darkroom-date {
   opacity: 0.75;
-}
-
-.darkroom-rollbar {
-  position: relative;
-  z-index: 5;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.05rem 0 0.1rem;
-  min-width: 0;
-}
-
-.darkroom-roll-step {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: var(--dr-muted);
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  line-height: 1;
-  padding: 0.35rem 0.4rem;
-  cursor: pointer;
-  opacity: 0.72;
-  transition: opacity 0.2s ease, color 0.2s ease;
-}
-
-.darkroom-roll-step:hover:not(:disabled) {
-  opacity: 1;
-  color: var(--dr-fg);
-}
-
-.darkroom-roll-step:disabled {
-  opacity: 0.22;
-  cursor: default;
-}
-
-.darkroom-roll-list {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-}
-
-.darkroom-roll-list::-webkit-scrollbar {
-  display: none;
-}
-
-.darkroom-roll-chip {
-  appearance: none;
-  border: 1px solid color-mix(in oklab, var(--dr-fg) 12%, transparent);
-  background: color-mix(in oklab, var(--dr-fg) 4%, transparent);
-  color: var(--dr-muted);
-  border-radius: 999px;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.42rem;
-  padding: 0.28rem 0.72rem;
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    color 0.22s ease,
-    border-color 0.22s ease,
-    background 0.22s ease,
-    opacity 0.22s ease;
-  opacity: 0.78;
-}
-
-.darkroom-roll-chip:hover {
-  opacity: 1;
-  color: var(--dr-fg);
-  border-color: color-mix(in oklab, var(--dr-fg) 24%, transparent);
-}
-
-.darkroom-roll-chip.is-active {
-  opacity: 1;
-  color: var(--dr-fg);
-  border-color: color-mix(in oklab, var(--dr-fg) 34%, transparent);
-  background: color-mix(in oklab, var(--dr-fg) 9%, transparent);
-}
-
-.darkroom-roll-chip-no {
-  opacity: 0.55;
-}
-
-.darkroom-roll-chip-name {
-  font-family: "Noto Serif SC", var(--font-serif), "Songti SC", "SimSun", serif;
-  font-size: 0.78rem;
-  letter-spacing: 0.18em;
-  max-width: 8rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.darkroom-roll-chip-count {
-  opacity: 0.45;
-  font-size: 9px;
-}
-
-.darkroom-demo {
-  padding: 0.1rem 0.4rem;
-  border: 1px solid color-mix(in oklab, var(--dr-fg) 18%, transparent);
-  border-radius: 999px;
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 9px;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  opacity: 0.7;
-  color: var(--dr-muted);
 }
 
 .darkroom-empty,
@@ -784,7 +653,7 @@ body {
   width: max-content;
   min-height: 100%;
   transform: translate3d(0, 0, 0);
-  transform-origin: center center;
+  transform-origin: 50% 50%;
 }
 
 .film-stage.is-rolling {
@@ -921,9 +790,6 @@ body {
   width: var(--frame-w);
   cursor: pointer;
   color: rgba(240, 231, 216, 0.4);
-  /* no per-frame scale float — the whole strip advances into the gate */
-  transform: none;
-  transform-origin: center center;
   transition:
     color 0.35s ease,
     opacity 0.4s ease;
@@ -945,7 +811,6 @@ body {
 }
 
 .film-frame.is-active {
-  /* gate size is GSAP width/height only — no floating scale pop */
   opacity: 1;
   color: #f3e7c8;
   z-index: 2;
@@ -964,10 +829,10 @@ body {
 
 .film-frame.is-active .film-frame-gate {
   box-shadow:
-    0 0 0 1px rgba(243, 231, 200, 0.5),
-    0 0 42px -6px rgba(var(--room-glow), 0.7),
+    0 0 0 1px rgba(243, 231, 200, 0.62),
+    0 0 48px -4px rgba(var(--room-glow), 0.78),
     0 0 0 2px rgba(0, 0, 0, 0.55) inset,
-    0 14px 28px -12px rgba(0, 0, 0, 0.55);
+    0 16px 30px -12px rgba(0, 0, 0, 0.6);
 }
 
 /* image stack: mono always under color; color blooms from center */
@@ -980,7 +845,6 @@ body {
   /* warm empty state — never pure black hole */
   background:
     radial-gradient(ellipse at 50% 45%, rgba(70, 52, 40, 0.55), rgba(18, 14, 12, 0.95) 70%);
-  /* height is GSAP-driven with frame width */
 }
 
 .film-frame-image {
@@ -988,11 +852,7 @@ body {
   position: absolute;
   inset: 0;
   opacity: 0;
-  transform: scale(1.02);
-  transition:
-    opacity 0.28s ease,
-    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1),
-    filter 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.28s ease;
   backface-visibility: hidden;
 }
 
@@ -1004,19 +864,12 @@ body {
 
 .film-frame.is-loaded .film-frame-bw {
   opacity: 1;
-  transition:
-    opacity 0.28s ease,
-    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.film-frame.is-active.is-loaded .film-frame-bw {
-  transform: scale(1);
+  transition: opacity 0.28s ease;
 }
 
 /* mono stays under color — color covers it via expanding mask */
 .film-frame.is-active.is-developed.is-loaded .film-frame-bw {
   opacity: 1;
-  transform: scale(1);
 }
 
 .film-frame.is-hover:not(.is-active).is-loaded .film-frame-bw {
@@ -1063,7 +916,6 @@ body {
   mask-size: 0% 0%;
   transition:
     opacity 0.28s ease,
-    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1),
     -webkit-mask-size 0.45s cubic-bezier(0.215, 0.61, 0.355, 1),
     mask-size 0.45s cubic-bezier(0.215, 0.61, 0.355, 1);
 }
@@ -1071,12 +923,10 @@ body {
 /* center bloom — liquid ripple develop over mono */
 .film-frame.is-active.is-developed.is-loaded .film-frame-color {
   opacity: 1;
-  transform: scale(1.02);
   -webkit-mask-size: 1000% 1000%;
   mask-size: 1000% 1000%;
   transition:
     opacity 0.22s ease,
-    transform 2.2s cubic-bezier(0.12, 0.75, 0.18, 1),
     -webkit-mask-size 2.7s cubic-bezier(0.08, 0.7, 0.16, 1),
     mask-size 2.7s cubic-bezier(0.08, 0.7, 0.16, 1);
 }
@@ -1140,21 +990,7 @@ body {
     display: none;
   }
 
-  .darkroom-title-sub,
   .darkroom-date {
-    display: none;
-  }
-
-  .darkroom-rollbar {
-    padding: 0.05rem 0 0;
-    gap: 0.25rem;
-  }
-
-  .darkroom-roll-chip-name {
-    max-width: 5.5rem;
-  }
-
-  .darkroom-roll-chip-count {
     display: none;
   }
 
@@ -1164,10 +1000,6 @@ body {
 
   .film-focus-rail {
     opacity: 0.28;
-  }
-
-  .film-frame-caption {
-    max-width: 12rem;
   }
 }
 

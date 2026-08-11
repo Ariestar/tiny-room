@@ -35,6 +35,11 @@ export interface GalleryRoll {
 const LOOSE_ROLL_ID = "__loose__";
 const LOOSE_ROLL_NAME = "散片";
 
+/** One shared transport tween — every animated pan goes through this. */
+const TRANSPORT = { duration: 0.55, ease: "power3.out" };
+/** Develop bloom starts as the transport settles. */
+const DEVELOP_DELAY = 560;
+
 const DEMO_ROLLS: GalleryRoll[] = [
 	{
 		id: "demo-roll-window",
@@ -198,22 +203,11 @@ function sampleAverageColor(url: string): Promise<RGB> {
 	});
 }
 
-export function Darkroom({
-	rolls: rollsProp,
-	photos,
-}: {
-	rolls?: GalleryRoll[];
-	/** @deprecated prefer rolls; flat list is grouped into one roll */
-	photos?: GalleryPhoto[];
-}) {
-	const rolls = useMemo(() => {
-		if (rollsProp && rollsProp.length > 0) return rollsProp;
-		if (photos && photos.length > 0) {
-			const grouped = groupPhotosIntoRolls(photos);
-			return grouped.length > 0 ? grouped : DEMO_ROLLS;
-		}
-		return DEMO_ROLLS;
-	}, [rollsProp, photos]);
+export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
+	const rolls = useMemo(
+		() => (rollsProp.length > 0 ? rollsProp : DEMO_ROLLS),
+		[rollsProp],
+	);
 
 	const { resolvedTheme } = useTheme();
 	const dark = resolvedTheme !== "light";
@@ -232,7 +226,6 @@ export function Darkroom({
 	const trackRef = useRef<HTMLDivElement>(null);
 	const stripRef = useRef<HTMLDivElement>(null);
 	const xTo = useRef<((v: number) => gsap.core.Tween) | null>(null);
-	const xPos = useRef(0);
 	const dragRef = useRef<{
 		pointerId: number;
 		startX: number;
@@ -240,29 +233,22 @@ export function Darkroom({
 		moved: boolean;
 		lastX: number;
 	} | null>(null);
-	const developTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-	const centerRaf = useRef(0);
 	const reduceMotion = useRef(false);
 	const skipClick = useRef(false);
 	const colorCache = useRef(new Map<string, RGB>());
-	const firstFrame = useRef(true);
 	const wheelLock = useRef(false);
 	const indexRef = useRef(0);
 	const rollIndexRef = useRef(0);
 	const rollBusy = useRef(false);
-	const pendingDir = useRef(0);
-	const mountedRoll = useRef<string | null>(null);
+	const firstCenter = useRef(true);
 
 	const safeRollIndex = Math.min(rollIndex, Math.max(0, rolls.length - 1));
 	const roll = rolls[safeRollIndex] ?? rolls[0];
 	const source = roll?.photos ?? [];
 	const current = source[index] ?? source[0];
 	const multiRoll = rolls.length > 1;
-	const frameNo = useMemo(() => String(index + 1).padStart(2, "0"), [index]);
-	const rollNo = useMemo(
-		() => String(safeRollIndex + 1).padStart(2, "0"),
-		[safeRollIndex],
-	);
+	const frameNo = String(index + 1).padStart(2, "0");
+	const rollNo = String(safeRollIndex + 1).padStart(2, "0");
 	indexRef.current = index;
 	rollIndexRef.current = safeRollIndex;
 
@@ -276,52 +262,30 @@ export function Darkroom({
 		setReady((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
 	}, []);
 
-	const readMetrics = useCallback(() => {
-		// CSS vars are calc() expressions — parseFloat cannot resolve them.
-		// Measure --film-h via .film-base (height: var(--film-h)), then apply the same ratios as CSS.
-		const base = trackRef.current?.querySelector<HTMLElement>(".film-base");
-		const measured = base?.getBoundingClientRect().height ?? 0;
-		const filmH = measured > 40
-			? measured
-			: Math.min(window.innerHeight * 0.8, 860);
-		const frameH = filmH * 0.72;
-		const activeH = filmH * 0.84;
-		return {
-			frameH,
-			activeH,
-			frameW: frameH * 1.5,
-			activeW: activeH * 1.5,
+	useEffect(() => {
+		reduceMotion.current = window.matchMedia(
+			"(prefers-reduced-motion: reduce)",
+		).matches;
+	}, []);
+
+	// The single owner of animated transport: one quickTo on track x.
+	useEffect(() => {
+		const track = trackRef.current;
+		if (!track) return;
+		gsap.set(track, { x: 0, force3D: true });
+		xTo.current = gsap.quickTo(track, "x", TRANSPORT);
+		return () => {
+			xTo.current = null;
+			gsap.killTweensOf(track);
 		};
 	}, []);
 
-	const bindXTo = useCallback((track: HTMLElement) => {
-		xTo.current = gsap.quickTo(track, "x", {
-			duration: 0.58,
-			ease: "power3.out",
-		});
-	}, []);
-
-	const setTrackX = useCallback(
-		(x: number, animate: boolean) => {
-			const track = trackRef.current;
-			if (!track) return;
-			xPos.current = x;
-			if (!animate || reduceMotion.current) {
-				gsap.set(track, { x });
-				return;
-			}
-			if (!xTo.current) bindXTo(track);
-			xTo.current?.(x);
-		},
-		[bindXTo],
-	);
-
-	/** Stable center measurement from live geometry (transform-safe). */
-	const measureCenterX = useCallback((id: string) => {
+	/** Track x that puts frame `frameId` at stage center (transform-safe). */
+	const measureTargetX = useCallback((frameId: string): number | null => {
 		const stage = stageRef.current;
 		const track = trackRef.current;
 		if (!stage || !track) return null;
-		const el = track.querySelector<HTMLElement>(`[data-frame="${id}"]`);
+		const el = track.querySelector<HTMLElement>(`[data-frame="${frameId}"]`);
 		if (!el) return null;
 		const stageRect = stage.getBoundingClientRect();
 		const elRect = el.getBoundingClientRect();
@@ -331,280 +295,99 @@ export function Darkroom({
 		return currentX + (stageCenter - frameCenter);
 	}, []);
 
-	/**
-	 * GSAP-driven frame switch:
-	 * animate frame widths/heights (no CSS layout transition),
-	 * and lock the active frame to stage center every tick.
-	 */
-	const animateToIndex = useCallback(
-		(next: number, opts?: { immediate?: boolean; onComplete?: () => void }) => {
+	/** Pan the track so frame `frameIndex` sits in the gate. */
+	const centerOn = useCallback(
+		(frameIndex: number, opts?: { immediate?: boolean }) => {
 			const track = trackRef.current;
-			const stage = stageRef.current;
-			const strip = stripRef.current;
-			if (!track || !stage) return;
-
-			const frames = Array.from(
-				track.querySelectorAll<HTMLElement>("[data-frame]"),
-			);
-			if (!frames.length) return;
-
-			const { frameW, activeW, frameH, activeH } = readMetrics();
-			const immediate = Boolean(opts?.immediate) || reduceMotion.current;
-			const target = frames[next] ?? frames[0];
-			const targetId = target?.dataset.frame;
-			if (!targetId) return;
-
-			frames.forEach((el) => {
-				gsap.killTweensOf(el);
-				const wrap = el.querySelector<HTMLElement>(".film-frame-image-wrap");
-				if (wrap) gsap.killTweensOf(wrap);
-			});
+			if (!track || !xTo.current) return;
+			const frames = track.querySelectorAll<HTMLElement>("[data-frame]");
+			const el = frames[frameIndex] ?? frames[0];
+			const frameId = el?.dataset.frame;
+			if (!frameId) return;
+			const x = measureTargetX(frameId);
+			if (x == null) return;
 			gsap.killTweensOf(track);
-			if (strip) gsap.killTweensOf(strip);
-
-			const applySizes = (el: HTMLElement, active: boolean, animate: boolean, dur = 0.42) => {
-				const wrap = el.querySelector<HTMLElement>(".film-frame-image-wrap");
-				const w = active ? activeW : frameW;
-				const h = active ? activeH : frameH;
-				if (!animate) {
-					gsap.set(el, { width: w });
-					if (wrap) gsap.set(wrap, { height: h });
-					return;
-				}
-				gsap.to(el, {
-					width: w,
-					duration: dur,
-					ease: "power2.inOut",
-					overwrite: "auto",
-				});
-				if (wrap) {
-					gsap.to(wrap, {
-						height: h,
-						duration: dur,
-						ease: "power2.inOut",
-						overwrite: "auto",
-					});
-				}
-			};
-
-			const placeAt = (x: number) => {
-				xPos.current = x;
+			if (opts?.immediate || reduceMotion.current) {
 				gsap.set(track, { x });
-			};
-
-			if (immediate) {
-				frames.forEach((el, i) => applySizes(el, i === next, false));
-				const x = measureCenterX(targetId);
-				if (x != null) placeAt(x);
-				if (strip) gsap.set(strip, { scale: 1, y: 0, transformOrigin: "50% 50%" });
-				bindXTo(track);
-				opts?.onComplete?.();
 				return;
 			}
-
-			// Measure destination with final gate sizes, then restore current sizes.
-			const startSizes = frames.map((el) => {
-				const wrap = el.querySelector<HTMLElement>(".film-frame-image-wrap");
-				return {
-					el,
-					wrap,
-					w: el.getBoundingClientRect().width,
-					h: wrap?.getBoundingClientRect().height ?? frameH,
-				};
-			});
-			frames.forEach((el, i) => applySizes(el, i === next, false));
-			const toX = measureCenterX(targetId);
-			startSizes.forEach(({ el, wrap, w, h }) => {
-				gsap.set(el, { width: w });
-				if (wrap) gsap.set(wrap, { height: h });
-			});
-
-			const fromX = Number(gsap.getProperty(track, "x")) || xPos.current || 0;
-			if (toX == null) {
-				frames.forEach((el, i) => applySizes(el, i === next, true, 0.5));
-				opts?.onComplete?.();
-				return;
-			}
-
-			// Film transport: pull back → advance strip → push into gate.
-			// Whole strip moves (not a floating photo pop).
-			const host = strip ?? track;
-			gsap.set(host, { transformOrigin: "50% 50%" });
-			placeAt(fromX);
-
-			const tl = gsap.timeline({
-				overwrite: true,
-				onComplete: () => {
-					placeAt(toX);
-					if (strip) gsap.set(strip, { scale: 1, y: 0 });
-					bindXTo(track);
-					opts?.onComplete?.();
-				},
-			});
-
-			// 1) pull out of gate
-			tl.to(host, {
-				scale: 0.935,
-				y: 10,
-				duration: 0.16,
-				ease: "power2.in",
-			});
-
-			// 2) advance the film while still slightly pulled back
-			tl.add(() => {
-				frames.forEach((el, i) => applySizes(el, i === next, true, 0.48));
-			}, ">-0.02");
-			tl.to(
-				track,
-				{
-					x: toX,
-					duration: 0.5,
-					ease: "power2.inOut",
-					onUpdate: () => {
-						xPos.current = Number(gsap.getProperty(track, "x")) || toX;
-					},
-				},
-				"<0.04",
-			);
-
-			// 3) push into the gate
-			tl.to(
-				host,
-				{
-					scale: 1,
-					y: 0,
-					duration: 0.22,
-					ease: "power2.out",
-				},
-				">-0.08",
-			);
+			xTo.current(x);
 		},
-		[bindXTo, measureCenterX, readMetrics],
+		[measureTargetX],
 	);
 
+	// Follow the active frame; first render snaps without animation.
 	useEffect(() => {
-		const track = trackRef.current;
-		if (!track) return;
-		gsap.set(track, { x: 0, force3D: true });
-		bindXTo(track);
-		return () => {
-			xTo.current = null;
-			gsap.killTweensOf(track);
-		};
-	}, [bindXTo]);
-
-	// Center first frame + play enter animation when a roll becomes active.
-	useEffect(() => {
-		if (!roll?.id || !source[0]) return;
-		if (rolling) return;
-
-		const isSwap = mountedRoll.current != null && mountedRoll.current !== roll.id;
-		mountedRoll.current = roll.id;
-		firstFrame.current = true;
-
-		const strip = stripRef.current;
-
-		let raf2 = 0;
-		const raf1 = requestAnimationFrame(() => {
-			raf2 = requestAnimationFrame(() => {
-				// snap layout + center for the new roll
-				animateToIndex(0, { immediate: true });
-				if (!strip) {
-					pendingDir.current = 0;
-					return;
-				}
-				if (!isSwap || reduceMotion.current) {
-					gsap.set(strip, { autoAlpha: 1, scale: 1, clearProps: "filter,x" });
-					pendingDir.current = 0;
-					return;
-				}
-				gsap.fromTo(
-					strip,
-					{ autoAlpha: 0.1, scale: 0.988 },
-					{
-						autoAlpha: 1,
-						scale: 1,
-						duration: 0.42,
-						ease: "power3.out",
-						onComplete: () => {
-							animateToIndex(0, { immediate: true });
-							pendingDir.current = 0;
-						},
-					},
-				);
-			});
-		});
-
-		return () => {
-			cancelAnimationFrame(raf1);
-			cancelAnimationFrame(raf2);
-		};
-	}, [roll?.id, rolling, animateToIndex, source[0]?.id, source.length]);
+		if (!current || rolling || rollBusy.current) return;
+		const immediate = firstCenter.current;
+		firstCenter.current = false;
+		centerOn(index, { immediate });
+	}, [centerOn, current?.id, index, rolling]);
 
 	const goTo = useCallback(
 		(next: number) => {
 			if (rollBusy.current) return;
 			const clamped = Math.max(0, Math.min(source.length - 1, next));
-			if (clamped === indexRef.current) {
-				animateToIndex(clamped);
-				return;
-			}
-			setIndex(clamped);
+			if (clamped !== indexRef.current) setIndex(clamped);
 		},
-		[animateToIndex, source.length],
+		[source.length],
 	);
 
 	const goBy = useCallback((delta: number) => goTo(indexRef.current + delta), [goTo]);
 
+	/** Roll switch: fade strip out, swap state, snap center, fade back in. */
 	const goToRoll = useCallback(
 		(next: number) => {
-			if (rolls.length <= 1) return;
+			if (rolls.length <= 1 || rollBusy.current) return;
 			const clamped = Math.max(0, Math.min(rolls.length - 1, next));
 			if (clamped === rollIndexRef.current) return;
-			if (rollBusy.current) return;
 
-			const dir = clamped > rollIndexRef.current ? 1 : -1;
-			pendingDir.current = dir;
 			rollBusy.current = true;
 			setRolling(true);
 
 			const strip = stripRef.current;
-			const track = trackRef.current;
-
-			let done = false;
-			const finish = () => {
-				if (done) return;
-				done = true;
+			let finished = false;
+			const swapIn = () => {
+				if (finished) return;
+				finished = true;
 				setIndex(0);
-				setDeveloped(false);
 				setHoverId(null);
 				setRollIndex(clamped);
-				requestAnimationFrame(() => {
-					setRolling(false);
-					rollBusy.current = false;
-				});
+				// Wait for the new roll to render, then snap center and fade back.
+				requestAnimationFrame(() =>
+					requestAnimationFrame(() => {
+						centerOn(0, { immediate: true });
+						if (strip) {
+							gsap.to(strip, {
+								autoAlpha: 1,
+								duration: 0.3,
+								ease: "power2.out",
+							});
+						}
+						setRolling(false);
+						rollBusy.current = false;
+					}),
+				);
 			};
 
 			if (!strip || reduceMotion.current) {
-				finish();
+				swapIn();
 				return;
 			}
 
 			gsap.killTweensOf(strip);
-			if (track) gsap.killTweensOf(track);
-			const safety = window.setTimeout(finish, 520);
+			const safety = window.setTimeout(swapIn, 400);
 			gsap.to(strip, {
-				autoAlpha: 0.08,
-				scale: 0.988,
-				duration: 0.24,
-				ease: "power2.in",
+				autoAlpha: 0,
+				duration: 0.18,
+				ease: "power1.in",
 				onComplete: () => {
 					window.clearTimeout(safety);
-					finish();
+					swapIn();
 				},
 			});
 		},
-		[rolls.length],
+		[centerOn, rolls.length],
 	);
 
 	const goRollBy = useCallback(
@@ -612,33 +395,27 @@ export function Darkroom({
 		[goToRoll],
 	);
 
-	const beginDevelop = useCallback(
-		(opts?: { force?: boolean }) => {
-			const id = current?.id;
-			if (!id) return;
-			if (!ready[id] && !opts?.force) return;
-			if (developTimer.current) clearTimeout(developTimer.current);
-			// Restart bloom so Space always has a visible response.
-			setDeveloped(false);
-			developTimer.current = setTimeout(() => {
-				setDeveloped(true);
-			}, reduceMotion.current ? 20 : opts?.force ? 50 : 90);
-		},
-		[current?.id, ready],
-	);
+	const currentReady = current ? Boolean(ready[current.id]) : false;
 
-	// Drop color when the frame changes; bloom waits until pan settles.
+	// Develop: drop color on frame change, bloom once the pan has settled.
 	useEffect(() => {
-		reduceMotion.current =
-			typeof window !== "undefined" &&
-			window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-		if (developTimer.current) clearTimeout(developTimer.current);
 		setDeveloped(false);
-		firstFrame.current = false;
-		return () => {
-			if (developTimer.current) clearTimeout(developTimer.current);
-		};
-	}, [index, current?.id, roll?.id]);
+		if (!currentReady) return;
+		const t = setTimeout(
+			() => setDeveloped(true),
+			reduceMotion.current ? 40 : DEVELOP_DELAY,
+		);
+		return () => clearTimeout(t);
+	}, [current?.id, currentReady]);
+
+	/** Restart the bloom (Space / click on the active frame). */
+	const replayDevelop = useCallback(() => {
+		if (!currentReady) return;
+		setDeveloped(false);
+		requestAnimationFrame(() =>
+			requestAnimationFrame(() => setDeveloped(true)),
+		);
+	}, [currentReady]);
 
 	useEffect(() => {
 		if (!current) return;
@@ -658,58 +435,11 @@ export function Darkroom({
 		};
 	}, [current?.imageUrl, current]);
 
-	// Drive GSAP pan on index change; start bloom mid-slide so it overlaps the move.
 	useEffect(() => {
-		if (!current || rolling || rollBusy.current) return;
-		let cancelled = false;
-		let midTimer = 0;
-		let raf2 = 0;
-		let developedOnce = false;
-		const tryDevelop = () => {
-			if (cancelled || developedOnce) return;
-			if (!(ready[current.id] || reduceMotion.current)) return;
-			developedOnce = true;
-			beginDevelop();
-		};
-		const raf1 = requestAnimationFrame(() => {
-			raf2 = requestAnimationFrame(() => {
-				animateToIndex(index, {
-					// Fallback if image becomes ready only after settle.
-					onComplete: () => {
-						if (cancelled || developedOnce) return;
-						if (ready[current.id]) {
-							developedOnce = true;
-							beginDevelop();
-						}
-					},
-				});
-				// Bloom while still sliding (~40% into the 0.58s pan) — less staged.
-				midTimer = window.setTimeout(tryDevelop, reduceMotion.current ? 40 : 230);
-			});
-		});
-		return () => {
-			cancelled = true;
-			cancelAnimationFrame(raf1);
-			cancelAnimationFrame(raf2);
-			window.clearTimeout(midTimer);
-		};
-	}, [animateToIndex, beginDevelop, current, index, ready, rolling]);
-
-	// Image finished decoding after the mid-slide window — still develop once ready.
-	useEffect(() => {
-		const id = current?.id;
-		if (!id || !ready[id] || developed || rolling || rollBusy.current) return;
-		const t = window.setTimeout(() => {
-			if (!rollBusy.current) beginDevelop();
-		}, 280);
-		return () => window.clearTimeout(t);
-	}, [beginDevelop, current?.id, developed, ready, rolling]);
-
-	useEffect(() => {
-		const onResize = () => animateToIndex(indexRef.current, { immediate: true });
+		const onResize = () => centerOn(indexRef.current, { immediate: true });
 		window.addEventListener("resize", onResize);
 		return () => window.removeEventListener("resize", onResize);
-	}, [animateToIndex]);
+	}, [centerOn]);
 
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
@@ -732,7 +462,7 @@ export function Darkroom({
 				goRollBy(1);
 			} else if (e.key === " " || e.code === "Space") {
 				e.preventDefault();
-				beginDevelop({ force: true });
+				replayDevelop();
 			} else if (e.key === "Home") {
 				e.preventDefault();
 				goTo(0);
@@ -743,7 +473,7 @@ export function Darkroom({
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [beginDevelop, goBy, goRollBy, goTo, hotkeys?.open, source.length]);
+	}, [goBy, goRollBy, goTo, hotkeys?.open, replayDevelop, source.length]);
 
 	const onWheel = (e: ReactWheelEvent) => {
 		if (rollBusy.current) return;
@@ -779,8 +509,8 @@ export function Darkroom({
 			}
 		});
 		if (best !== indexRef.current) goTo(best);
-		else animateToIndex(best);
-	}, [animateToIndex, goTo]);
+		else centerOn(best);
+	}, [centerOn, goTo]);
 
 	const onPointerDown = (e: ReactPointerEvent) => {
 		if (rollBusy.current) return;
@@ -788,10 +518,8 @@ export function Darkroom({
 		const track = trackRef.current;
 		if (!stage || !track) return;
 		const currentX = Number(gsap.getProperty(track, "x")) || 0;
-		xPos.current = currentX;
 		gsap.killTweensOf(track);
 		gsap.set(track, { x: currentX });
-		// layout tweens continue; only pan is grabbed
 		dragRef.current = {
 			pointerId: e.pointerId,
 			startX: e.clientX,
@@ -813,14 +541,17 @@ export function Darkroom({
 			drag.moved = true;
 			skipClick.current = true;
 		}
-		const next = drag.origin + dx;
-		xPos.current = next;
-		gsap.set(track, { x: next });
+		gsap.set(track, { x: drag.origin + dx });
 		const vel = e.clientX - drag.lastX;
 		drag.lastX = e.clientX;
 		if (stage) {
-			const prev = Number.parseFloat(stage.style.getPropertyValue("--film-sheen") || "48");
-			stage.style.setProperty("--film-sheen", `${Math.max(18, Math.min(82, prev + vel * 0.35))}%`);
+			const prev = Number.parseFloat(
+				stage.style.getPropertyValue("--film-sheen") || "48",
+			);
+			stage.style.setProperty(
+				"--film-sheen",
+				`${Math.max(18, Math.min(82, prev + vel * 0.35))}%`,
+			);
 		}
 	};
 
@@ -875,8 +606,15 @@ export function Darkroom({
 						<span className="darkroom-brand-room">暗房</span>
 					</div>
 
-					<div className={cn("darkroom-title", (developed || ready[current.id]) && "is-shown")}>
-						<span className="darkroom-title-text">{current.title || "未命名"}</span>
+					<div
+						className={cn(
+							"darkroom-title",
+							(developed || currentReady) && "is-shown",
+						)}
+					>
+						<span className="darkroom-title-text">
+							{current.title || "未命名"}
+						</span>
 					</div>
 
 					<div className="darkroom-meter">
@@ -887,12 +625,15 @@ export function Darkroom({
 						<span className="darkroom-date">{shortDate(current.createdAt)}</span>
 					</div>
 				</div>
-
 			</header>
 
 			<div
 				ref={stageRef}
-				className={cn("film-stage", dragging && "is-dragging", rolling && "is-rolling")}
+				className={cn(
+					"film-stage",
+					dragging && "is-dragging",
+					rolling && "is-rolling",
+				)}
 				style={{ "--film-sheen": "48%" } as CSSProperties}
 				onWheel={onWheel}
 				onPointerDown={onPointerDown}
@@ -916,8 +657,7 @@ export function Darkroom({
 							<div className="film-sheen" aria-hidden />
 							<div className="film-edge-hi film-edge-hi-top" aria-hidden />
 							<div className="film-edge-hi film-edge-hi-bottom" aria-hidden />
-
-								<div className="film-sprockets film-sprockets-top" aria-hidden />
+							<div className="film-sprockets film-sprockets-top" aria-hidden />
 
 							<div className="film-frames">
 								<div className="film-leader" aria-hidden>
@@ -957,7 +697,7 @@ export function Darkroom({
 											onClick={() => {
 												if (skipClick.current || dragging || rolling) return;
 												if (active) {
-													if (loaded) beginDevelop({ force: true });
+													replayDevelop();
 													return;
 												}
 												goTo(i);
@@ -977,13 +717,8 @@ export function Darkroom({
 														unoptimized={photo.imageUrl.includes("picsum.photos")}
 														draggable={false}
 														onLoad={() => markReady(photo.id)}
-														onLoadingComplete={() => markReady(photo.id)}
 													/>
-													{/*
-														color bloom from center via radial mask.
-														Only mount when loaded so we never mask an empty decode.
-														Mono stays under it forever — no black hole.
-													*/}
+													{/* color bloom over mono, expanded by radial mask */}
 													{loaded && ad <= 2 && (
 														<Image
 															src={photo.imageUrl}
@@ -1012,11 +747,12 @@ export function Darkroom({
 								</div>
 							</div>
 
-								<div className="film-sprockets film-sprockets-bottom" aria-hidden />
+							<div className="film-sprockets film-sprockets-bottom" aria-hidden />
 
 							<div className="film-rebate" aria-hidden>
 								<span>
-									TINY ROOM · {rollNo}/{String(rolls.length).padStart(2, "0")} · {roll.name}
+									TINY ROOM · {rollNo}/{String(rolls.length).padStart(2, "0")} ·{" "}
+									{roll.name}
 								</span>
 								<span>
 									{frameNo} · {String(source.length).padStart(2, "0")}
