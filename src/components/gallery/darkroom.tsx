@@ -328,7 +328,10 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 		(next: number) => {
 			if (rollBusy.current) return;
 			const clamped = Math.max(0, Math.min(source.length - 1, next));
-			if (clamped !== indexRef.current) setIndex(clamped);
+			if (clamped !== indexRef.current) {
+				indexRef.current = clamped;
+				setIndex(clamped);
+			}
 		},
 		[source.length],
 	);
