@@ -852,7 +852,11 @@ body {
   position: absolute;
   inset: 0;
   opacity: 0;
-  transition: opacity 0.28s ease;
+  transform: scale(1.045);
+  transition:
+    opacity 0.28s ease,
+    transform 1.2s cubic-bezier(0.16, 1, 0.3, 1),
+    filter 1.2s cubic-bezier(0.16, 1, 0.3, 1);
   backface-visibility: hidden;
 }
 
@@ -864,12 +868,19 @@ body {
 
 .film-frame.is-loaded .film-frame-bw {
   opacity: 1;
-  transition: opacity 0.28s ease;
+  transition:
+    opacity 0.28s ease,
+    transform 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.film-frame.is-active.is-loaded .film-frame-bw {
+  transform: scale(1.02);
 }
 
 /* mono stays under color — color covers it via expanding mask */
 .film-frame.is-active.is-developed.is-loaded .film-frame-bw {
   opacity: 1;
+  transform: scale(1);
 }
 
 .film-frame.is-hover:not(.is-active).is-loaded .film-frame-bw {
@@ -916,6 +927,7 @@ body {
   mask-size: 0% 0%;
   transition:
     opacity 0.28s ease,
+    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1),
     -webkit-mask-size 0.45s cubic-bezier(0.215, 0.61, 0.355, 1),
     mask-size 0.45s cubic-bezier(0.215, 0.61, 0.355, 1);
 }
@@ -923,12 +935,14 @@ body {
 /* center bloom — liquid ripple develop over mono */
 .film-frame.is-active.is-developed.is-loaded .film-frame-color {
   opacity: 1;
-  -webkit-mask-size: 1000% 1000%;
-  mask-size: 1000% 1000%;
+  transform: scale(1);
+  -webkit-mask-size: 420% 420%;
+  mask-size: 420% 420%;
   transition:
     opacity 0.22s ease,
-    -webkit-mask-size 2.7s cubic-bezier(0.08, 0.7, 0.16, 1),
-    mask-size 2.7s cubic-bezier(0.08, 0.7, 0.16, 1);
+    transform 1.55s cubic-bezier(0.12, 0.75, 0.18, 1),
+    -webkit-mask-size 1.75s cubic-bezier(0.08, 0.7, 0.16, 1),
+    mask-size 1.75s cubic-bezier(0.08, 0.7, 0.16, 1);
 }
 
 .film-frame-grade {
