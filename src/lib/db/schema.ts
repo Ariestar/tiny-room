@@ -1,5 +1,5 @@
-import { pgTable, text, timestamp, boolean, real, integer } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
+import { boolean, integer, pgTable, real, text, timestamp } from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
 	id: text("id").primaryKey(),
@@ -54,7 +54,9 @@ export const verification = pgTable("verification", {
 // -- App models --
 
 export const album = pgTable("album", {
-	id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+	id: text("id")
+		.primaryKey()
+		.$defaultFn(() => crypto.randomUUID()),
 	name: text("name").notNull(),
 	description: text("description"),
 	authorId: text("author_id")
@@ -65,7 +67,9 @@ export const album = pgTable("album", {
 });
 
 export const galleryItem = pgTable("gallery_item", {
-	id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+	id: text("id")
+		.primaryKey()
+		.$defaultFn(() => crypto.randomUUID()),
 	title: text("title").notNull(),
 	description: text("description"),
 	imageUrl: text("image_url").notNull(),
@@ -81,7 +85,9 @@ export const galleryItem = pgTable("gallery_item", {
 });
 
 export const restaurant = pgTable("restaurant", {
-	id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+	id: text("id")
+		.primaryKey()
+		.$defaultFn(() => crypto.randomUUID()),
 	name: text("name").notNull(),
 	address: text("address").notNull(),
 	rating: real("rating"),

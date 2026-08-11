@@ -11,6 +11,7 @@ export default function LoginPage() {
 					<p className="mt-2 text-sm text-muted-foreground">登录管理后台</p>
 				</div>
 				<button
+					type="button"
 					onClick={() => signIn.social({ provider: "github", callbackURL: "/dashboard" })}
 					className="w-full rounded-md bg-foreground px-4 py-2.5 text-sm font-medium text-background transition-opacity hover:opacity-90"
 				>

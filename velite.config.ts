@@ -19,7 +19,9 @@ export default defineConfig({
 			schema: s
 				.object({
 					title: s.string().optional(),
-					tags: s.union([s.array(s.string()), s.string().transform((t) => t.split(/\s+/))]).default([]),
+					tags: s
+						.union([s.array(s.string()), s.string().transform((t) => t.split(/\s+/))])
+						.default([]),
 					created: s.string().optional(),
 					modified: s.string().optional(),
 					status: s.string().default("draft"),
@@ -29,11 +31,8 @@ export default defineConfig({
 					content: s.markdown(),
 				})
 				.transform((data, { meta }) => {
-					const filename = meta.path
-						.replace(/\\/g, "/")
-						.replace(/\.md$/, "")
-						.split("/")
-						.pop()!;
+					const filename = meta.path.replace(/\\/g, "/").replace(/\.md$/, "").split("/").pop();
+					if (!filename) throw new Error(`Could not derive filename from ${meta.path}`);
 					const slug = slugify(filename);
 					return {
 						...data,

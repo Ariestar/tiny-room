@@ -1,8 +1,8 @@
 "use client";
 
-import { useSession } from "@/lib/auth/client";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { useSession } from "@/lib/auth/client";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
 	const { data: session, isPending } = useSession();
@@ -15,7 +15,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 	}, [session, isPending, router]);
 
 	if (isPending) {
-		return <div className="flex min-h-dvh items-center justify-center text-muted-foreground">加载中...</div>;
+		return (
+			<div className="flex min-h-dvh items-center justify-center text-muted-foreground">
+				加载中...
+			</div>
+		);
 	}
 
 	if (!session) return null;

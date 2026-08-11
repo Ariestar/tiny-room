@@ -24,7 +24,11 @@ export function getPostBySlug(slug: string) {
 	const encoded = encodeURIComponent(decoded);
 
 	return posts.find(
-		(p) => p.slug === raw || p.slug === decoded || p.slug === encoded || normalizeSlug(p.slug) === decoded,
+		(p) =>
+			p.slug === raw ||
+			p.slug === decoded ||
+			p.slug === encoded ||
+			normalizeSlug(p.slug) === decoded,
 	);
 }
 

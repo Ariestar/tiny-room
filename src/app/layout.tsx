@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { ThemeProvider } from "next-themes";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import { ThemeProvider } from "next-themes";
 import { LenisProvider } from "@/components/animation/lenis-provider";
 import { Providers } from "@/components/providers";
 import "@/styles/globals.css";

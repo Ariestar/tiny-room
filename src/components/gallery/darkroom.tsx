@@ -1,18 +1,18 @@
 "use client";
 
+import { gsap } from "gsap";
+import Image from "next/image";
+import { useTheme } from "next-themes";
 import {
+	type CSSProperties,
+	type PointerEvent as ReactPointerEvent,
+	type WheelEvent as ReactWheelEvent,
 	useCallback,
 	useEffect,
 	useMemo,
 	useRef,
 	useState,
-	type CSSProperties,
-	type PointerEvent as ReactPointerEvent,
-	type WheelEvent as ReactWheelEvent,
 } from "react";
-import Image from "next/image";
-import { useTheme } from "next-themes";
-import { gsap } from "gsap";
 import { useHotkeysOptional } from "@/components/hotkeys/hotkey-provider";
 import { cn } from "@/lib/utils/cn";
 
@@ -204,10 +204,7 @@ function sampleAverageColor(url: string): Promise<RGB> {
 }
 
 export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
-	const rolls = useMemo(
-		() => (rollsProp.length > 0 ? rollsProp : DEMO_ROLLS),
-		[rollsProp],
-	);
+	const rolls = useMemo(() => (rollsProp.length > 0 ? rollsProp : DEMO_ROLLS), [rollsProp]);
 
 	const { resolvedTheme } = useTheme();
 	const dark = resolvedTheme !== "light";
@@ -264,9 +261,7 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 	}, []);
 
 	useEffect(() => {
-		reduceMotion.current = window.matchMedia(
-			"(prefers-reduced-motion: reduce)",
-		).matches;
+		reduceMotion.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 	}, []);
 
 	// The single owner of animated transport: one quickTo on track x.
@@ -323,7 +318,7 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 		const immediate = firstCenter.current;
 		firstCenter.current = false;
 		centerOn(index, { immediate });
-	}, [centerOn, current?.id, index, rolling]);
+	}, [centerOn, current, index, rolling]);
 
 	const goTo = useCallback(
 		(next: number) => {
@@ -400,17 +395,15 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 	);
 
 	const currentReady = current ? Boolean(ready[current.id]) : false;
+	const currentId = current?.id;
 
 	// Develop: drop color on frame change, bloom once the pan has settled.
 	useEffect(() => {
 		setDeveloped(false);
-		if (!currentReady) return;
-		const t = setTimeout(
-			() => setDeveloped(true),
-			reduceMotion.current ? 40 : DEVELOP_DELAY,
-		);
+		if (!currentId || !currentReady) return;
+		const t = setTimeout(() => setDeveloped(true), reduceMotion.current ? 40 : DEVELOP_DELAY);
 		return () => clearTimeout(t);
-	}, [current?.id, currentReady]);
+	}, [currentId, currentReady]);
 
 	const toggleZoom = useCallback(() => {
 		if (!currentReady) return;
@@ -421,9 +414,7 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 	const replayDevelop = useCallback(() => {
 		if (!currentReady) return;
 		setDeveloped(false);
-		requestAnimationFrame(() =>
-			requestAnimationFrame(() => setDeveloped(true)),
-		);
+		requestAnimationFrame(() => requestAnimationFrame(() => setDeveloped(true)));
 	}, [currentReady]);
 
 	useEffect(() => {
@@ -554,13 +545,8 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 		const vel = e.clientX - drag.lastX;
 		drag.lastX = e.clientX;
 		if (stage) {
-			const prev = Number.parseFloat(
-				stage.style.getPropertyValue("--film-sheen") || "48",
-			);
-			stage.style.setProperty(
-				"--film-sheen",
-				`${Math.max(18, Math.min(82, prev + vel * 0.35))}%`,
-			);
+			const prev = Number.parseFloat(stage.style.getPropertyValue("--film-sheen") || "48");
+			stage.style.setProperty("--film-sheen", `${Math.max(18, Math.min(82, prev + vel * 0.35))}%`);
 		}
 	};
 
@@ -615,22 +601,13 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 						<span className="darkroom-brand-room">暗房</span>
 					</div>
 
-					<div
-						className={cn(
-							"darkroom-title",
-							(developed || currentReady) && "is-shown",
-						)}
-					>
-						<span className="darkroom-title-text">
-							{current.title || "未命名"}
-						</span>
+					<div className={cn("darkroom-title", (developed || currentReady) && "is-shown")}>
+						<span className="darkroom-title-text">{current.title || "未命名"}</span>
 					</div>
 
 					<div className="darkroom-meter">
 						<span className="darkroom-frame-no">{frameNo}</span>
-						<span className="darkroom-frame-total">
-							/ {String(source.length).padStart(2, "0")}
-						</span>
+						<span className="darkroom-frame-total">/ {String(source.length).padStart(2, "0")}</span>
 						<span className="darkroom-date">{shortDate(current.createdAt)}</span>
 					</div>
 				</div>
@@ -662,6 +639,7 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 						role="listbox"
 						aria-label={`${roll.name} 胶卷`}
 						aria-activedescendant={`frame-${current.id}`}
+						tabIndex={0}
 					>
 						<div className="film-base">
 							<div className="film-sheen" aria-hidden />
@@ -762,8 +740,7 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 
 							<div className="film-rebate" aria-hidden>
 								<span>
-									TINY ROOM · {rollNo}/{String(rolls.length).padStart(2, "0")} ·{" "}
-									{roll.name}
+									TINY ROOM · {rollNo}/{String(rolls.length).padStart(2, "0")} · {roll.name}
 								</span>
 								<span>
 									{frameNo} · {String(source.length).padStart(2, "0")}

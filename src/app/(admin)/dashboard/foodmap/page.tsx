@@ -43,7 +43,10 @@ export default function FoodMapAdminPage() {
 			lng: Number(form.get("lng")),
 			rating: form.get("rating") ? Number(form.get("rating")) : undefined,
 			visitStatus: (form.get("visitStatus") as string) || "未去",
-			tags: (form.get("tags") as string).split(",").map((t) => t.trim()).filter(Boolean),
+			tags: (form.get("tags") as string)
+				.split(",")
+				.map((t) => t.trim())
+				.filter(Boolean),
 		};
 		const res = await fetch("/api/restaurants", {
 			method: "POST",
@@ -63,6 +66,7 @@ export default function FoodMapAdminPage() {
 			<div className="flex items-center justify-between">
 				<h2 className="text-xl font-bold">食物地图管理</h2>
 				<button
+					type="button"
 					onClick={() => setShowForm(!showForm)}
 					className="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground"
 				>
@@ -71,19 +75,62 @@ export default function FoodMapAdminPage() {
 			</div>
 
 			{showForm && (
-				<form onSubmit={handleCreate} className="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-2">
-					<input name="name" placeholder="名称" required className="rounded border border-border bg-background px-3 py-2 text-sm" />
-					<input name="address" placeholder="地址" required className="rounded border border-border bg-background px-3 py-2 text-sm" />
-					<input name="lat" placeholder="纬度" type="number" step="any" required className="rounded border border-border bg-background px-3 py-2 text-sm" />
-					<input name="lng" placeholder="经度" type="number" step="any" required className="rounded border border-border bg-background px-3 py-2 text-sm" />
-					<input name="rating" placeholder="评分 (0-5)" type="number" step="0.1" className="rounded border border-border bg-background px-3 py-2 text-sm" />
-					<input name="tags" placeholder="标签 (逗号分隔)" className="rounded border border-border bg-background px-3 py-2 text-sm" />
-					<select name="visitStatus" className="rounded border border-border bg-background px-3 py-2 text-sm">
+				<form
+					onSubmit={handleCreate}
+					className="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-2"
+				>
+					<input
+						name="name"
+						placeholder="名称"
+						required
+						className="rounded border border-border bg-background px-3 py-2 text-sm"
+					/>
+					<input
+						name="address"
+						placeholder="地址"
+						required
+						className="rounded border border-border bg-background px-3 py-2 text-sm"
+					/>
+					<input
+						name="lat"
+						placeholder="纬度"
+						type="number"
+						step="any"
+						required
+						className="rounded border border-border bg-background px-3 py-2 text-sm"
+					/>
+					<input
+						name="lng"
+						placeholder="经度"
+						type="number"
+						step="any"
+						required
+						className="rounded border border-border bg-background px-3 py-2 text-sm"
+					/>
+					<input
+						name="rating"
+						placeholder="评分 (0-5)"
+						type="number"
+						step="0.1"
+						className="rounded border border-border bg-background px-3 py-2 text-sm"
+					/>
+					<input
+						name="tags"
+						placeholder="标签 (逗号分隔)"
+						className="rounded border border-border bg-background px-3 py-2 text-sm"
+					/>
+					<select
+						name="visitStatus"
+						className="rounded border border-border bg-background px-3 py-2 text-sm"
+					>
 						<option value="未去">未去</option>
 						<option value="已去">已去</option>
 						<option value="想去">想去</option>
 					</select>
-					<button type="submit" className="rounded bg-primary px-3 py-2 text-sm text-primary-foreground">
+					<button
+						type="submit"
+						className="rounded bg-primary px-3 py-2 text-sm text-primary-foreground"
+					>
 						保存
 					</button>
 				</form>
@@ -108,6 +155,7 @@ export default function FoodMapAdminPage() {
 							<td className="py-2">{r.visitStatus}</td>
 							<td className="py-2">
 								<button
+									type="button"
 									onClick={() => handleDelete(r.id)}
 									className="text-red-500 hover:underline"
 								>

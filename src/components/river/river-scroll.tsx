@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useTheme } from "next-themes";
 import { gsap } from "gsap";
-import { buildCenterline, pointAtArc, type Centerline } from "@/lib/river/world";
+import { useTheme } from "next-themes";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHotkeysOptional } from "@/components/hotkeys/hotkey-provider";
+import { buildCenterline, type Centerline, pointAtArc } from "@/lib/river/world";
 import { ArticleNode } from "./article-node";
 
 interface Post {
@@ -109,7 +109,11 @@ function lerp(a: number, b: number, t: number) {
 	return a + (b - a) * t;
 }
 
-function lerp3(a: [number, number, number], b: [number, number, number], t: number): [number, number, number] {
+function lerp3(
+	a: [number, number, number],
+	b: [number, number, number],
+	t: number,
+): [number, number, number] {
 	return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 }
 
@@ -118,13 +122,11 @@ function rgba(c: [number, number, number], a: number) {
 }
 
 function hexOf(c: [number, number, number]) {
-	const h = (n: number) => Math.max(0, Math.min(255, n | 0)).toString(16).padStart(2, "0");
+	const h = (n: number) =>
+		Math.max(0, Math.min(255, n | 0))
+			.toString(16)
+			.padStart(2, "0");
 	return `#${h(c[0])}${h(c[1])}${h(c[2])}`;
-}
-
-function smoothstep(e0: number, e1: number, x: number) {
-	const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0 || 1)));
-	return t * t * (3 - 2 * t);
 }
 
 /** Remap a year theme into light or dark stage lighting */
@@ -179,7 +181,6 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 	const stepBurstRef = useRef({ dir: 0, count: 0, lastAt: 0 });
 	const hotkeys = useHotkeysOptional();
 
-
 	const camTarget = useRef(0);
 	const camCur = useRef(0);
 	const velocity = useRef(0);
@@ -222,42 +223,53 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 	}, [posts]);
 
 	/** Focus animation ON the rail itself: active year scales up, others vanish, then restore */
-	const playYearFocus = (year: string) => {
-		if (focusTimer.current) clearTimeout(focusTimer.current);
+	const playYearFocus = useCallback(
+		(year: string) => {
+			if (focusTimer.current) clearTimeout(focusTimer.current);
 
-		for (const y of years) {
-			const el = yearRailRefs.current[y];
-			if (!el) continue;
-			el.classList.remove("year-rail-focus", "year-rail-dim");
-			// force reflow so re-triggering works
-			void el.offsetWidth;
-			if (y === year) el.classList.add("year-rail-focus");
-			else el.classList.add("year-rail-dim");
-		}
-
-		focusTimer.current = setTimeout(() => {
 			for (const y of years) {
 				const el = yearRailRefs.current[y];
 				if (!el) continue;
 				el.classList.remove("year-rail-focus", "year-rail-dim");
+				// force reflow so re-triggering works
+				void el.offsetWidth;
+				if (y === year) el.classList.add("year-rail-focus");
+				else el.classList.add("year-rail-dim");
 			}
-			// re-apply static active styles after animation
-			const active = activeYearRef.current;
-			for (const y of years) {
-				const el = yearRailRefs.current[y];
-				if (!el) continue;
-				const on = y === active;
-				const c = hexOf(adaptTheme(YEAR_THEME[y] ?? FALLBACK, darkRef.current).lit);
-				el.style.color = on ? c : darkRef.current ? "rgba(255,255,255,0.28)" : "rgba(28,25,23,0.35)";
-				const bar = el.querySelector("[data-bar]") as HTMLElement | null;
-				if (bar) {
-					bar.style.width = on ? "28px" : "12px";
-					bar.style.background = on ? c : darkRef.current ? "rgba(255,255,255,0.2)" : "rgba(28,25,23,0.18)";
-					bar.style.boxShadow = on ? `0 0 12px ${c}` : "none";
+
+			focusTimer.current = setTimeout(() => {
+				for (const y of years) {
+					const el = yearRailRefs.current[y];
+					if (!el) continue;
+					el.classList.remove("year-rail-focus", "year-rail-dim");
 				}
-			}
-		}, 950);
-	};
+				// re-apply static active styles after animation
+				const active = activeYearRef.current;
+				for (const y of years) {
+					const el = yearRailRefs.current[y];
+					if (!el) continue;
+					const on = y === active;
+					const c = hexOf(adaptTheme(YEAR_THEME[y] ?? FALLBACK, darkRef.current).lit);
+					el.style.color = on
+						? c
+						: darkRef.current
+							? "rgba(255,255,255,0.28)"
+							: "rgba(28,25,23,0.35)";
+					const bar = el.querySelector("[data-bar]") as HTMLElement | null;
+					if (bar) {
+						bar.style.width = on ? "28px" : "12px";
+						bar.style.background = on
+							? c
+							: darkRef.current
+								? "rgba(255,255,255,0.2)"
+								: "rgba(28,25,23,0.18)";
+						bar.style.boxShadow = on ? `0 0 12px ${c}` : "none";
+					}
+				}
+			}, 950);
+		},
+		[years],
+	);
 
 	useEffect(() => {
 		const t = requestAnimationFrame(() => setEntered(true));
@@ -432,10 +444,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 
 		const fitYear = (year?: string) => {
 			if (!arcs.length || !posts.length) return;
-			const y =
-				year ||
-				activeYearRef.current ||
-				yearOf(posts[noteIndexRef.current]?.created);
+			const y = year || activeYearRef.current || yearOf(posts[noteIndexRef.current]?.created);
 			let lo = -1;
 			let hi = -1;
 			for (let i = 0; i < posts.length; i++) {
@@ -495,7 +504,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 		let lastNearest = -1;
 		let lastYear = activeYearRef.current;
 
-		let init = solidThemeAt(camCur.current);
+		const init = solidThemeAt(camCur.current);
 		let blendLit = [...init.lit] as [number, number, number];
 		let blendVoid = [...init.void] as [number, number, number];
 		let blendGlow = [...init.glow] as [number, number, number];
@@ -587,7 +596,6 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 		const setScreenTransform = () => {
 			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 		};
-
 
 		// Ribbon filled along centerline. pad>0 expands outward; pad<0 shrinks inward.
 		const fillRibbon = (n: number, pad: number, color: string) => {
@@ -739,11 +747,17 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 				countRef.current.style.color = isDark ? "rgba(255,255,255,0.3)" : "rgba(28,25,23,0.35)";
 			}
 			if (noteCardRef.current) {
-				noteCardRef.current.style.background = isDark ? "rgba(0,0,0,0.45)" : "rgba(255,255,255,0.72)";
-				noteCardRef.current.style.borderColor = isDark ? "rgba(255,255,255,0.08)" : "rgba(28,25,23,0.1)";
+				noteCardRef.current.style.background = isDark
+					? "rgba(0,0,0,0.45)"
+					: "rgba(255,255,255,0.72)";
+				noteCardRef.current.style.borderColor = isDark
+					? "rgba(255,255,255,0.08)"
+					: "rgba(28,25,23,0.1)";
 			}
 			if (noteTitleRef.current) {
-				noteTitleRef.current.style.color = isDark ? "rgba(250,250,249,0.95)" : "rgba(28,25,23,0.92)";
+				noteTitleRef.current.style.color = isDark
+					? "rgba(250,250,249,0.95)"
+					: "rgba(28,25,23,0.92)";
 			}
 			if (noteDateRef.current) {
 				noteDateRef.current.style.color = isDark ? "rgba(255,255,255,0.4)" : "rgba(28,25,23,0.4)";
@@ -789,13 +803,27 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 			setScreenTransform();
 			ctx.fillStyle = rgba(blendVoid, 1);
 			ctx.fillRect(0, 0, W, H);
-			const wash = ctx.createRadialGradient(W * 0.5, H * 0.52, 30, W * 0.5, H * 0.5, Math.max(W, H) * 0.62);
+			const wash = ctx.createRadialGradient(
+				W * 0.5,
+				H * 0.52,
+				30,
+				W * 0.5,
+				H * 0.5,
+				Math.max(W, H) * 0.62,
+			);
 			wash.addColorStop(0, rgba(blendGlow, darkRef.current ? 0.14 : 0.1));
 			wash.addColorStop(0.55, rgba(blendDeep, darkRef.current ? 0.05 : 0.03));
 			wash.addColorStop(1, "rgba(0,0,0,0)");
 			ctx.fillStyle = wash;
 			ctx.fillRect(0, 0, W, H);
-			const rim = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.2, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
+			const rim = ctx.createRadialGradient(
+				W * 0.5,
+				H * 0.5,
+				Math.min(W, H) * 0.2,
+				W * 0.5,
+				H * 0.5,
+				Math.max(W, H) * 0.72,
+			);
 			rim.addColorStop(0, "rgba(0,0,0,0)");
 			rim.addColorStop(1, darkRef.current ? "rgba(0,0,0,0.28)" : "rgba(40,24,12,0.08)");
 			ctx.fillStyle = rim;
@@ -984,7 +1012,8 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 				if (best !== lastNearest) {
 					const idleTick = darkRef.current ? "rgba(255,255,255,0.35)" : "rgba(28,25,23,0.3)";
 					if (tickRefs.current[lastNearest]) {
-						const prev = tickRefs.current[lastNearest]!;
+						const prev = tickRefs.current[lastNearest];
+						if (!prev) return;
 						prev.style.width = "6px";
 						prev.style.height = "6px";
 						prev.style.background = idleTick;
@@ -992,7 +1021,9 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 					}
 					const cur = tickRefs.current[best];
 					if (cur) {
-						const c = hexOf(adaptTheme(YEAR_THEME[yearOf(posts[best]?.created)] ?? FALLBACK, darkRef.current).lit);
+						const c = hexOf(
+							adaptTheme(YEAR_THEME[yearOf(posts[best]?.created)] ?? FALLBACK, darkRef.current).lit,
+						);
 						cur.style.width = "8px";
 						cur.style.height = "8px";
 						cur.style.background = c;
@@ -1024,7 +1055,11 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 					const muteBar = isDark ? "rgba(255,255,255,0.2)" : "rgba(28,25,23,0.18)";
 
 					const prevBtn = yearRailRefs.current[lastYear];
-					if (prevBtn && !prevBtn.classList.contains("year-rail-focus") && !prevBtn.classList.contains("year-rail-dim")) {
+					if (
+						prevBtn &&
+						!prevBtn.classList.contains("year-rail-focus") &&
+						!prevBtn.classList.contains("year-rail-dim")
+					) {
 						prevBtn.style.color = mute;
 						const bar = prevBtn.querySelector("[data-bar]") as HTMLElement | null;
 						if (bar) {
@@ -1068,12 +1103,12 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 		render();
 
 		// ---- input ----
-			const Z_MAX = 2.2;
-			const setZoom = (v: number) => {
-				const floor = fitZoomFloorRef.current || 0.2;
-				zoomTargetRef.current = Math.min(Z_MAX, Math.max(floor, v));
-			};
-			const zoomBy = (factor: number) => setZoom(zoomTargetRef.current * factor);
+		const Z_MAX = 2.2;
+		const setZoom = (v: number) => {
+			const floor = fitZoomFloorRef.current || 0.2;
+			zoomTargetRef.current = Math.min(Z_MAX, Math.max(floor, v));
+		};
+		const zoomBy = (factor: number) => setZoom(zoomTargetRef.current * factor);
 
 		const nearestNoteIndex = () => {
 			const list = arcsRef.current;
@@ -1196,9 +1231,6 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 			}
 		};
 
-
-
-
 		window.addEventListener("resize", resize);
 		window.addEventListener("wheel", onWheel, { passive: false });
 		window.addEventListener("pointerdown", onDown);
@@ -1217,7 +1249,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 			window.removeEventListener("keydown", onKey);
 		};
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [posts, yearMarks, dark]);
+	}, [playYearFocus, posts, yearMarks]);
 
 	const handleIgnite = (index: number, permalink: string) => {
 		if (igniting) return;
@@ -1239,7 +1271,9 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 	};
 
 	const nearestPost = posts[posts.length - 1];
-	const initialAccent = hexOf(adaptTheme(YEAR_THEME[yearOf(nearestPost?.created)] ?? FALLBACK, dark).lit);
+	const initialAccent = hexOf(
+		adaptTheme(YEAR_THEME[yearOf(nearestPost?.created)] ?? FALLBACK, dark).lit,
+	);
 	const stageBg = dark ? "#030308" : "#f2eee8";
 
 	return (
@@ -1268,8 +1302,15 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 					style={{ color: dark ? "rgba(255,255,255,0.4)" : "rgba(28,25,23,0.45)" }}
 				>
 					<span className="relative flex h-2 w-2">
-						<span className="absolute inset-0 animate-ping rounded-full opacity-50" style={{ background: initialAccent }} />
-						<span ref={accentDotRef} className="relative h-2 w-2 rounded-full" style={{ background: initialAccent }} />
+						<span
+							className="absolute inset-0 animate-ping rounded-full opacity-50"
+							style={{ background: initialAccent }}
+						/>
+						<span
+							ref={accentDotRef}
+							className="relative h-2 w-2 rounded-full"
+							style={{ background: initialAccent }}
+						/>
 					</span>
 					<span className="font-mono uppercase">tiny.room</span>
 				</a>
@@ -1387,7 +1428,10 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 								{yearOf(nearestPost.created)}
 							</span>
 							<span className={dark ? "text-white/15" : "text-stone-300"}>/</span>
-							<span ref={noteDateRef} style={{ color: dark ? "rgba(255,255,255,0.4)" : "rgba(28,25,23,0.4)" }}>
+							<span
+								ref={noteDateRef}
+								style={{ color: dark ? "rgba(255,255,255,0.4)" : "rgba(28,25,23,0.4)" }}
+							>
 								{monthDay(nearestPost.created)}
 							</span>
 						</div>
@@ -1498,7 +1542,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 					index={i}
 					isDraggingRef={isDraggingRef}
 					onIgnite={handleIgnite}
-						labelsOn={labelsOn}
+					labelsOn={labelsOn}
 					ref={(el: HTMLButtonElement | null) => {
 						nodeRefs.current[i] = el;
 					}}

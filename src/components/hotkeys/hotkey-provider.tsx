@@ -1,20 +1,20 @@
 "use client";
 
+import { usePathname, useRouter } from "next/navigation";
+import { useTheme } from "next-themes";
 import {
 	createContext,
+	type ReactNode,
 	useCallback,
 	useContext,
 	useEffect,
 	useMemo,
 	useRef,
 	useState,
-	type ReactNode,
 } from "react";
-import { usePathname, useRouter } from "next/navigation";
-import { useTheme } from "next-themes";
-import { commandsForScope, scopeFromPath, type HotkeyScope } from "@/lib/hotkeys/catalog";
+import { commandsForScope, type HotkeyScope, scopeFromPath } from "@/lib/hotkeys/catalog";
 
-type Handler = (e: KeyboardEvent) => void | boolean;
+type Handler = (e: KeyboardEvent) => boolean | undefined;
 
 interface HotkeyContextValue {
 	open: boolean;
@@ -181,6 +181,7 @@ export function HotkeyProvider({ children }: { children: ReactNode }) {
 
 	// Close overlay on route change
 	useEffect(() => {
+		if (!pathname) return;
 		setOpen(false);
 		clearChord();
 	}, [pathname, clearChord]);
@@ -254,7 +255,7 @@ export function HotkeyProvider({ children }: { children: ReactNode }) {
 		for (const c of commands) {
 			const g = c.group || "其他";
 			if (!map.has(g)) map.set(g, []);
-			map.get(g)!.push(c);
+			map.get(g)?.push(c);
 		}
 		return [...map.entries()];
 	}, [commands]);

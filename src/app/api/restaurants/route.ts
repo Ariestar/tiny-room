@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
+import { getSession } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { restaurant } from "@/lib/db/schema";
-import { getSession } from "@/lib/auth/session";
-import { eq } from "drizzle-orm";
-import { z } from "zod";
 
 const createSchema = z.object({
 	name: z.string().min(1),

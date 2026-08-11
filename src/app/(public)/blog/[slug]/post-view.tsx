@@ -1,9 +1,11 @@
+/* biome-ignore-all lint/security/noDangerouslySetInnerHtml: Velite generates post HTML at build time. */
+
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { gsap } from "gsap";
 import { ArrowLeft, ArrowUp } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHotkeysOptional } from "@/components/hotkeys/hotkey-provider";
 import { formatDate } from "@/lib/utils/format";
 
@@ -82,7 +84,7 @@ export function PostView({ post }: Props) {
 		return () => window.removeEventListener("scroll", onScroll);
 	}, []);
 
-	const handleBack = () => {
+	const handleBack = useCallback(() => {
 		const shell = shellRef.current;
 		if (!shell) {
 			router.push("/blog");
@@ -96,11 +98,11 @@ export function PostView({ post }: Props) {
 			ease: "power2.in",
 			onComplete: () => router.push("/blog"),
 		});
-	};
+	}, [router]);
 
-	const scrollTop = () => {
+	const scrollTop = useCallback(() => {
 		window.scrollTo({ top: 0, behavior: "smooth" });
-	};
+	}, []);
 
 	// Register page-scoped hotkeys with the global system
 	useEffect(() => {
@@ -113,10 +115,12 @@ export function PostView({ post }: Props) {
 				scrollTop();
 			}),
 		];
-		return () => offs.forEach((off) => off());
-		// handleBack closes over latest shellRef/router — rebind when hotkeys identity changes
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [hotkeys]);
+		return () => {
+			offs.forEach((off) => {
+				off();
+			});
+		};
+	}, [handleBack, hotkeys, scrollTop]);
 
 	return (
 		<div ref={shellRef} className="reading-room relative min-h-dvh">
@@ -185,7 +189,10 @@ export function PostView({ post }: Props) {
 						</h1>
 
 						{post.description && (
-							<p data-rise className="mt-5 max-w-2xl text-[15px] leading-relaxed text-muted-foreground">
+							<p
+								data-rise
+								className="mt-5 max-w-2xl text-[15px] leading-relaxed text-muted-foreground"
+							>
 								{post.description}
 							</p>
 						)}
@@ -222,7 +229,9 @@ export function PostView({ post }: Props) {
 								<div className="font-mono text-[10px] uppercase tracking-[0.28em] text-muted-foreground">
 									end of note
 								</div>
-								<div className="mt-2 font-serif text-lg text-foreground/80">回到河面，继续漂流。</div>
+								<div className="mt-2 font-serif text-lg text-foreground/80">
+									回到河面，继续漂流。
+								</div>
 								{post.modified && (
 									<div className="mt-2 text-xs text-muted-foreground">
 										最后修订 {formatDate(post.modified)}

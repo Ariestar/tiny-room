@@ -1,6 +1,6 @@
 import { Noto_Serif_SC } from "next/font/google";
-import { getPublishedPosts } from "@/lib/content";
 import { RiverScroll } from "@/components/river/river-scroll";
+import { getPublishedPosts } from "@/lib/content";
 
 const serif = Noto_Serif_SC({
 	weight: ["400", "600", "700"],

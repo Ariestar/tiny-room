@@ -13,6 +13,23 @@ interface Restaurant {
 	visitStatus: string;
 }
 
+interface AMapInstance {
+	add(marker: AMapMarker): void;
+	destroy(): void;
+}
+
+interface AMapMarker {
+	on(event: "click", handler: () => void): void;
+}
+
+interface AMapApi {
+	Map: new (
+		container: HTMLDivElement,
+		options: { zoom: number; center: [number, number] },
+	) => AMapInstance;
+	Marker: new (options: { position: [number, number]; title: string }) => AMapMarker;
+}
+
 export function FoodMapClient() {
 	const mapRef = useRef<HTMLDivElement>(null);
 	const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
@@ -27,28 +44,34 @@ export function FoodMapClient() {
 	}, []);
 
 	useEffect(() => {
-		if (loading || !mapRef.current) return;
+		const container = mapRef.current;
+		const key = process.env.NEXT_PUBLIC_AMAP_KEY;
+		if (loading || !container || !key) return;
 
-		let map: any;
+		let map: AMapInstance | undefined;
 		import("@amap/amap-jsapi-loader").then((AMapLoader) =>
-			AMapLoader.default.load({
-				key: process.env.NEXT_PUBLIC_AMAP_KEY!,
-				version: "2.0",
-			}).then((AMap: any) => {
-			map = new AMap.Map(mapRef.current, {
-				zoom: 13,
-				center: restaurants.length > 0 ? [restaurants[0].lng, restaurants[0].lat] : [116.397, 39.908],
-			});
+			AMapLoader.default
+				.load({
+					key,
+					version: "2.0",
+				})
+				.then((AMap: AMapApi) => {
+					map = new AMap.Map(container, {
+						zoom: 13,
+						center:
+							restaurants.length > 0 ? [restaurants[0].lng, restaurants[0].lat] : [116.397, 39.908],
+					});
 
-			for (const r of restaurants) {
-				const marker = new AMap.Marker({
-					position: [r.lng, r.lat],
-					title: r.name,
-				});
-				marker.on("click", () => setSelected(r));
-				map.add(marker);
-			}
-		}));
+					for (const r of restaurants) {
+						const marker = new AMap.Marker({
+							position: [r.lng, r.lat],
+							title: r.name,
+						});
+						marker.on("click", () => setSelected(r));
+						map.add(marker);
+					}
+				}),
+		);
 
 		return () => map?.destroy();
 	}, [loading, restaurants]);
@@ -60,9 +83,7 @@ export function FoodMapClient() {
 				<div className="w-80 border-l border-border bg-background p-6 overflow-y-auto">
 					<h2 className="text-lg font-semibold">{selected.name}</h2>
 					<p className="mt-2 text-sm text-muted-foreground">{selected.address}</p>
-					{selected.rating && (
-						<p className="mt-2 text-sm">评分：{selected.rating}/5</p>
-					)}
+					{selected.rating && <p className="mt-2 text-sm">评分：{selected.rating}/5</p>}
 					{selected.tags && selected.tags.length > 0 && (
 						<div className="mt-3 flex flex-wrap gap-1">
 							{selected.tags.map((tag) => (
@@ -76,6 +97,7 @@ export function FoodMapClient() {
 						状态：<span className="font-medium">{selected.visitStatus}</span>
 					</p>
 					<button
+						type="button"
 						onClick={() => setSelected(null)}
 						className="mt-4 text-xs text-muted-foreground hover:text-foreground"
 					>

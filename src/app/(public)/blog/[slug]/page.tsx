@@ -1,5 +1,5 @@
-import { notFound } from "next/navigation";
 import { Noto_Serif_SC } from "next/font/google";
+import { notFound } from "next/navigation";
 import { getPostBySlug, getPublishedPosts } from "@/lib/content";
 import { PostView } from "./post-view";
 

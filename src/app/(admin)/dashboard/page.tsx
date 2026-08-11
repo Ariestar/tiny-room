@@ -13,7 +13,15 @@ export default function DashboardPage() {
 	);
 }
 
-function DashboardCard({ title, href, description }: { title: string; href: string; description: string }) {
+function DashboardCard({
+	title,
+	href,
+	description,
+}: {
+	title: string;
+	href: string;
+	description: string;
+}) {
 	return (
 		<Link
 			href={href}
