@@ -213,6 +213,7 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 	const [hoverId, setHoverId] = useState<string | null>(null);
 	const [glow, setGlow] = useState<RGB>([196, 92, 42]);
 	const [ready, setReady] = useState<Record<string, boolean>>({});
+	const [colorReady, setColorReady] = useState<Record<string, boolean>>({});
 	const [photoSize, setPhotoSize] = useState<Record<string, { w: number; h: number }>>({});
 	const [rolling, setRolling] = useState(false);
 
@@ -390,15 +391,17 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 	);
 
 	const currentReady = current ? Boolean(ready[current.id]) : false;
+	const currentColorReady = current ? Boolean(colorReady[current.id]) : false;
 	const currentId = current?.id;
 
 	// Develop: drop color on frame change, bloom once the pan has settled.
+	// Waits for the color layer's own load so the ripple plays on a decoded image.
 	useEffect(() => {
 		setDeveloped(false);
-		if (!currentId || !currentReady) return;
+		if (!currentId || !currentColorReady) return;
 		const t = setTimeout(() => setDeveloped(true), reduceMotion.current ? 40 : DEVELOP_DELAY);
 		return () => clearTimeout(t);
-	}, [currentId, currentReady]);
+	}, [currentId, currentColorReady]);
 
 	const toggleZoom = useCallback(() => {
 		if (!currentReady) return;
@@ -799,8 +802,10 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 															markReady(id);
 														}}
 													/>
-													{/* color bloom over mono, expanded by radial mask */}
-													{loaded && ad <= 2 && (
+													{/* color bloom over mono, expanded by radial mask.
+														Mounted alongside the mono layer so both decode in parallel;
+														develop waits for this layer's own load. */}
+													{ad <= 2 && (
 														<Image
 															src={photo.imageUrl}
 															alt=""
@@ -810,6 +815,18 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 															priority={active}
 															draggable={false}
 															unoptimized={photo.imageUrl.includes("picsum.photos")}
+															onLoad={() => {
+																const id = photo.id;
+																setColorReady((prev) =>
+																	prev[id] ? prev : { ...prev, [id]: true },
+																);
+															}}
+															onError={() => {
+																const id = photo.id;
+																setColorReady((prev) =>
+																	prev[id] ? prev : { ...prev, [id]: true },
+																);
+															}}
 														/>
 													)}
 													<span className="film-frame-grade" aria-hidden />

@@ -978,19 +978,29 @@ body {
 		mask-size 0.45s cubic-bezier(0.215, 0.61, 0.355, 1);
 }
 
-/* center bloom — liquid ripple develop over mono */
+/* center bloom — liquid ripple develop over mono.
+   Driven by an animation (not a transition) so it always runs from 0%,
+   even when the class lands on the layer's very first paint. */
 .film-frame.is-active.is-developed.is-loaded .film-frame-color {
 	opacity: 1;
 	filter: none;
 	transform: scale(1);
-	-webkit-mask-size: 1250% 1250%;
-	mask-size: 1250% 1250%;
+	animation: film-develop 2.7s cubic-bezier(0.08, 0.7, 0.16, 1) both;
 	transition:
 		opacity 0.22s ease,
 		filter 1.55s cubic-bezier(0.12, 0.75, 0.18, 1),
-		transform 1.55s cubic-bezier(0.12, 0.75, 0.18, 1),
-		-webkit-mask-size 2.7s cubic-bezier(0.08, 0.7, 0.16, 1),
-		mask-size 2.7s cubic-bezier(0.08, 0.7, 0.16, 1);
+		transform 1.55s cubic-bezier(0.12, 0.75, 0.18, 1);
+}
+
+@keyframes film-develop {
+	from {
+		-webkit-mask-size: 0% 0%;
+		mask-size: 0% 0%;
+	}
+	to {
+		-webkit-mask-size: 1250% 1250%;
+		mask-size: 1250% 1250%;
+	}
 }
 
 .film-frame-grade {
@@ -1083,6 +1093,7 @@ body {
 	.film-frame-gate,
 	.film-frame-image,
 	.film-frame-image-wrap,
+	.film-frame-color,
 	.film-frame-grade,
 	.film-mask,
 	.film-focus-rail,
