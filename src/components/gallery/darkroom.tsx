@@ -12,26 +12,9 @@ import {
 	useState,
 } from "react";
 import { useHotkeysOptional } from "@/components/hotkeys/hotkey-provider";
+import type { GalleryRoll } from "@/lib/gallery/rolls";
+import { computeZoomFit } from "@/lib/gallery/zoom";
 import { cn } from "@/lib/utils/cn";
-
-export interface GalleryPhoto {
-	id: string;
-	title: string;
-	imageUrl: string;
-	description: string | null;
-	createdAt: string;
-	albumId?: string | null;
-	albumName?: string | null;
-}
-
-export interface GalleryRoll {
-	id: string;
-	name: string;
-	photos: GalleryPhoto[];
-}
-
-const LOOSE_ROLL_ID = "__loose__";
-const LOOSE_ROLL_NAME = "散片";
 
 /** One shared transport tween — every animated pan goes through this. */
 const TRANSPORT = { duration: 0.55, ease: "power3.out" };
@@ -95,57 +78,6 @@ const DEMO_ROLLS: GalleryRoll[] = [
 	},
 ];
 
-/** Group flat photos into rolls by album. Loose shots form a trailing "散片" roll. */
-export function groupPhotosIntoRolls(photos: GalleryPhoto[]): GalleryRoll[] {
-	if (!photos.length) return [];
-
-	const byAlbum = new Map<string, GalleryRoll>();
-	const loose: GalleryPhoto[] = [];
-
-	for (const photo of photos) {
-		const albumId = photo.albumId ?? null;
-		if (!albumId) {
-			loose.push(photo);
-			continue;
-		}
-		const existing = byAlbum.get(albumId);
-		if (existing) {
-			existing.photos.push(photo);
-		} else {
-			byAlbum.set(albumId, {
-				id: albumId,
-				name: photo.albumName?.trim() || "未命名卷",
-				photos: [photo],
-			});
-		}
-	}
-
-	const rolls = Array.from(byAlbum.values()).map((roll) => ({
-		...roll,
-		photos: [...roll.photos].sort(
-			(a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-		),
-	}));
-
-	rolls.sort((a, b) => {
-		const aTime = new Date(a.photos[0]?.createdAt ?? 0).getTime();
-		const bTime = new Date(b.photos[0]?.createdAt ?? 0).getTime();
-		return bTime - aTime;
-	});
-
-	if (loose.length) {
-		rolls.push({
-			id: LOOSE_ROLL_ID,
-			name: LOOSE_ROLL_NAME,
-			photos: [...loose].sort(
-				(a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-			),
-		});
-	}
-
-	return rolls;
-}
-
 type RGB = [number, number, number];
 
 function shortDate(iso: string) {
@@ -202,7 +134,10 @@ function sampleAverageColor(url: string): Promise<RGB> {
 }
 
 export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
-	const rolls = useMemo(() => (rollsProp.length > 0 ? rollsProp : DEMO_ROLLS), [rollsProp]);
+	const rolls = useMemo(
+		() => (rollsProp.length > 0 || process.env.NODE_ENV === "production" ? rollsProp : DEMO_ROLLS),
+		[rollsProp],
+	);
 
 	const hotkeys = useHotkeysOptional();
 	const [rollIndex, setRollIndex] = useState(0);
@@ -408,48 +343,22 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 		setZoomed((value) => !value);
 	}, [currentReady]);
 
-	/** Fit the active photo to the stage, honoring its natural aspect ratio. */
-	const computeZoomFit = useCallback(() => {
-		const stage = stageRef.current;
-		if (!stage) return { scale: 1.38, dy: 0 };
-		const gate = stage.querySelector<HTMLElement>(".film-frame.is-active .film-frame-gate");
-		if (!gate) return { scale: 1.38, dy: 0 };
-		const wrap = gate.querySelector<HTMLElement>(".film-frame-image-wrap");
-		const rect = stage.getBoundingClientRect();
-		const gateW = gate.offsetWidth;
-		const gateH = gate.offsetHeight;
-		if (!gateW || !gateH) return { scale: 1.38, dy: 0 };
-		const wrapW = wrap?.offsetWidth ?? gateW;
-		const wrapH = wrap?.offsetHeight ?? gateH;
-		if (!wrapW || !wrapH) return { scale: 1.38, dy: 0 };
-		const size = current ? photoSize[current.id] : null;
-		let dispW = wrapW;
-		let dispH = wrapH;
-		if (size?.w && size?.h) {
-			const photoAspect = size.w / size.h;
-			const wrapAspect = wrapW / wrapH;
-			if (photoAspect >= wrapAspect) {
-				dispH = wrapW / photoAspect;
-			} else {
-				dispW = wrapH * photoAspect;
-			}
-		}
-		const totalW = dispW * (gateW / wrapW);
-		const totalH = dispH * (gateH / wrapH);
-		const scale = Math.max(1, Math.min(rect.width / totalW, rect.height / totalH) * 0.98);
-		const gateRect = gate.getBoundingClientRect();
-		const dy = rect.top + rect.height / 2 - (gateRect.top + gateRect.height / 2);
-		return { scale, dy };
-	}, [current, photoSize]);
-
 	const [zoomFit, setZoomFit] = useState({ scale: 1.38, dy: 0 });
 	useEffect(() => {
 		if (!zoomed) return;
-		const apply = () => setZoomFit(computeZoomFit());
+		const apply = () => {
+			const stage = stageRef.current;
+			if (!stage) return;
+			const gate = stage.querySelector<HTMLElement>(".film-frame.is-active .film-frame-gate");
+			if (!gate) return;
+			const wrap = gate.querySelector<HTMLElement>(".film-frame-image-wrap");
+			const size = current ? photoSize[current.id] : null;
+			setZoomFit(computeZoomFit(stage.getBoundingClientRect(), gate, wrap, size));
+		};
 		apply();
 		window.addEventListener("resize", apply);
 		return () => window.removeEventListener("resize", apply);
-	}, [zoomed, computeZoomFit]);
+	}, [zoomed, current, photoSize]);
 
 	/** Slide the center title over the brand slot while zoomed. */
 	const [titleDx, setTitleDx] = useState(0);

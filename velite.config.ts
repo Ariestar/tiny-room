@@ -1,7 +1,7 @@
 import { defineConfig, s } from "velite";
 
 function slugify(name: string): string {
-	return encodeURIComponent(name.toLowerCase().replace(/\s+/g, "-"));
+	return name.toLowerCase().replace(/\s+/g, "-");
 }
 
 export default defineConfig({
@@ -38,7 +38,7 @@ export default defineConfig({
 						...data,
 						slug,
 						title: data.title || filename,
-						permalink: `/blog/${slug}`,
+						permalink: `/blog/${encodeURIComponent(slug)}`,
 					};
 				}),
 		},

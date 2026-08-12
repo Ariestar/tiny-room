@@ -9,11 +9,13 @@ const createSchema = z.object({
 	title: z.string().min(1),
 	description: z.string().optional(),
 	imageUrl: z.string().url(),
+	storageKey: z.string().optional(),
 	format: z.string().optional(),
 	size: z.number().optional(),
 	albumId: z.string().optional(),
 });
 
+/** Public list — published only, no internal fields. */
 export async function GET() {
 	const items = await db
 		.select({
@@ -23,15 +25,13 @@ export async function GET() {
 			imageUrl: galleryItem.imageUrl,
 			format: galleryItem.format,
 			size: galleryItem.size,
-			published: galleryItem.published,
 			albumId: galleryItem.albumId,
 			albumName: album.name,
-			authorId: galleryItem.authorId,
 			createdAt: galleryItem.createdAt,
-			updatedAt: galleryItem.updatedAt,
 		})
 		.from(galleryItem)
 		.leftJoin(album, eq(galleryItem.albumId, album.id))
+		.where(eq(galleryItem.published, true))
 		.orderBy(desc(galleryItem.createdAt));
 
 	return NextResponse.json(items);

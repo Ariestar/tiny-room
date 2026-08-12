@@ -2,6 +2,7 @@ node_modules/
 .next/
 .velite/
 drizzle/meta/
+.vercel/
 
 *.log
 *.tsbuildinfo
@@ -17,3 +18,4 @@ drizzle/meta/
 
 .codegraph/
 *.pid
+.playwright-mcp/

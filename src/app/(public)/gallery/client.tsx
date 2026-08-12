@@ -1,12 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-	Darkroom,
-	type GalleryPhoto,
-	type GalleryRoll,
-	groupPhotosIntoRolls,
-} from "@/components/gallery/darkroom";
+import { Darkroom } from "@/components/gallery/darkroom";
+import type { GalleryPhoto, GalleryRoll } from "@/lib/gallery/rolls";
+import { groupPhotosIntoRolls } from "@/lib/gallery/rolls";
 
 export function GalleryClient() {
 	const [rolls, setRolls] = useState<GalleryRoll[] | null>(null);

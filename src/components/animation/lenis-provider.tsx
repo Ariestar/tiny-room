@@ -1,23 +1,12 @@
 "use client";
 
 import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
-import { useEffect, useRef } from "react";
-
-gsap.registerPlugin(ScrollTrigger);
+import { useEffect } from "react";
 
 export function LenisProvider({ children }: { children: React.ReactNode }) {
-	const lenisRef = useRef<Lenis | null>(null);
-
 	useEffect(() => {
-		const lenis = new Lenis({
-			lerp: 0.1,
-			smoothWheel: true,
-		});
-		lenisRef.current = lenis;
-
-		lenis.on("scroll", ScrollTrigger.update);
+		const lenis = new Lenis({ lerp: 0.1, smoothWheel: true });
 
 		gsap.ticker.add((time) => {
 			lenis.raf(time * 1000);

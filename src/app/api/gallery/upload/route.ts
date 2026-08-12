@@ -1,13 +1,19 @@
+import { randomUUID } from "node:crypto";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/lib/auth/session";
-import { R2_BUCKET, R2_PUBLIC_URL, r2 } from "@/lib/r2";
+import { getR2, getR2Config } from "@/lib/r2";
+
+const IMAGE_TYPES = new Set(["image/avif", "image/jpeg", "image/png", "image/webp", "image/gif"]);
+
+const MAX_BYTES = 20 * 1024 * 1024;
 
 const schema = z.object({
 	filename: z.string().min(1),
-	contentType: z.string().min(1),
+	contentType: z.string().refine((t) => IMAGE_TYPES.has(t), "unsupported image type"),
+	size: z.number().int().positive().max(MAX_BYTES),
 });
 
 export async function POST(request: Request) {
@@ -20,15 +26,19 @@ export async function POST(request: Request) {
 		return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
 	}
 
-	const key = `gallery/${Date.now()}-${parsed.data.filename}`;
+	const { bucket, publicUrl } = getR2Config();
+	const r2 = getR2();
+
+	const key = `gallery/${randomUUID()}`;
 	const command = new PutObjectCommand({
-		Bucket: R2_BUCKET,
+		Bucket: bucket,
 		Key: key,
 		ContentType: parsed.data.contentType,
+		ContentLength: parsed.data.size,
 	});
 
 	const uploadUrl = await getSignedUrl(r2, command, { expiresIn: 600 });
-	const publicUrl = `${R2_PUBLIC_URL}/${key}`;
+	const url = `${publicUrl}/${key}`;
 
-	return NextResponse.json({ uploadUrl, publicUrl, key });
+	return NextResponse.json({ uploadUrl, publicUrl: url, key });
 }

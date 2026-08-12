@@ -10,34 +10,15 @@ export function getPublishedPosts() {
 		});
 }
 
-function normalizeSlug(slug: string) {
+/** Next passes route params percent-encoded; decode to the canonical slug form. */
+export function decodeSlug(raw: string) {
 	try {
-		return decodeURIComponent(slug);
+		return decodeURIComponent(raw);
 	} catch {
-		return slug;
+		return raw;
 	}
 }
 
 export function getPostBySlug(slug: string) {
-	const raw = slug;
-	const decoded = normalizeSlug(slug);
-	const encoded = encodeURIComponent(decoded);
-
-	return posts.find(
-		(p) =>
-			p.slug === raw ||
-			p.slug === decoded ||
-			p.slug === encoded ||
-			normalizeSlug(p.slug) === decoded,
-	);
-}
-
-export function getAllTags() {
-	const tagSet = new Set<string>();
-	for (const post of posts) {
-		for (const tag of post.tags) {
-			tagSet.add(tag);
-		}
-	}
-	return Array.from(tagSet).sort();
+	return posts.find((p) => p.slug === slug);
 }

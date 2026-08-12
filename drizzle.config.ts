@@ -1,5 +1,12 @@
+import { loadEnvFile } from "node:process";
 import type { Config } from "drizzle-kit";
 import { requiredEnv } from "./src/lib/env";
+
+try {
+	loadEnvFile(".env.local");
+} catch {
+	// missing file — requiredEnv below reports the precise error
+}
 
 export default {
 	schema: "./src/lib/db/schema.ts",
