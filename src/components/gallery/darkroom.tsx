@@ -218,6 +218,7 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 	const [rolling, setRolling] = useState(false);
 
 	const stageRef = useRef<HTMLDivElement>(null);
+	const rootRef = useRef<HTMLDivElement>(null);
 	const trackRef = useRef<HTMLDivElement>(null);
 	const stripRef = useRef<HTMLDivElement>(null);
 	const xTo = useRef<((v: number) => gsap.core.Tween) | null>(null);
@@ -244,7 +245,6 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 	const current = source[index] ?? source[0];
 	const multiRoll = rolls.length > 1;
 	const frameNo = String(index + 1).padStart(2, "0");
-	const rollNo = String(safeRollIndex + 1).padStart(2, "0");
 	indexRef.current = index;
 	rollIndexRef.current = safeRollIndex;
 
@@ -451,6 +451,28 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 		return () => window.removeEventListener("resize", apply);
 	}, [zoomed, computeZoomFit]);
 
+	/** Slide the center title over the brand slot while zoomed. */
+	const [titleDx, setTitleDx] = useState(0);
+	useEffect(() => {
+		const root = rootRef.current;
+		if (!root) return;
+		const apply = () => {
+			if (!zoomed) {
+				setTitleDx(0);
+				return;
+			}
+			const title = root.querySelector<HTMLElement>(".darkroom-title");
+			const brand = root.querySelector<HTMLElement>(".darkroom-brand");
+			if (!title || !brand) return;
+			const t = title.getBoundingClientRect();
+			const b = brand.getBoundingClientRect();
+			setTitleDx(b.left - t.left);
+		};
+		apply();
+		window.addEventListener("resize", apply);
+		return () => window.removeEventListener("resize", apply);
+	}, [zoomed]);
+
 	useEffect(() => {
 		if (!current) return;
 		let cancelled = false;
@@ -622,10 +644,15 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 		"--room-glow": `${glow[0]}, ${glow[1]}, ${glow[2]}`,
 		"--frame-zoom": String(zoomFit.scale),
 		"--frame-zoom-dy": `${zoomFit.dy}px`,
+		"--title-dx": `${titleDx}px`,
 	} as CSSProperties;
 
 	return (
-		<div className={cn("darkroom", "darkroom-dark", developed && "is-room-lit")} style={roomStyle}>
+		<div
+			ref={rootRef}
+			className={cn("darkroom", "darkroom-dark", developed && "is-room-lit", zoomed && "is-zoomed")}
+			style={roomStyle}
+		>
 			<div className="darkroom-wash" aria-hidden />
 			<div className="darkroom-ambient" aria-hidden />
 			<div className="darkroom-vignette" aria-hidden />
@@ -775,9 +802,6 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 													<span className="film-frame-grade" aria-hidden />
 												</span>
 											</span>
-											<span className="film-frame-index" aria-hidden>
-												{String(i + 1).padStart(2, "0")}
-											</span>
 										</button>
 									);
 								})}
@@ -791,12 +815,16 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 							<div className="film-sprockets film-sprockets-bottom" aria-hidden />
 
 							<div className="film-rebate" aria-hidden>
-								<span>
-									TINY ROOM · {rollNo}/{String(rolls.length).padStart(2, "0")} · {roll.name}
-								</span>
-								<span>
-									{frameNo} · {String(source.length).padStart(2, "0")}
-								</span>
+								<span className="film-rebate-spacer" />
+								{source.map((photo, i) => (
+									<span
+										key={photo.id}
+										className={cn("film-rebate-cell", i === index && "is-active")}
+									>
+										{String(i + 1).padStart(2, "0")}
+									</span>
+								))}
+								<span className="film-rebate-spacer" />
 							</div>
 						</div>
 					</div>

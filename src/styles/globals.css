@@ -517,12 +517,25 @@ body {
 	transform: translateY(4px);
 	transition:
 		opacity 0.45s ease,
-		transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+		transform 0.55s cubic-bezier(0.16, 1, 0.3, 1),
+		max-width 0.55s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .darkroom-title.is-shown {
 	opacity: 1;
 	transform: translateY(0);
+}
+
+/* zoomed: title glides left and replaces the brand */
+.darkroom.is-zoomed .darkroom-brand {
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.35s ease;
+}
+
+.darkroom.is-zoomed .darkroom-title {
+	transform: translateY(0) translateX(var(--title-dx, 0px));
+	max-width: 12rem;
 }
 
 .darkroom-title-text {
@@ -999,25 +1012,33 @@ body {
 	transition: opacity 1.35s ease;
 }
 
-.film-frame-index {
-	display: block;
-	margin-top: calc(var(--film-h) * 0.012);
-	text-align: center;
-	font-family: var(--font-mono), ui-monospace, monospace;
-	font-size: clamp(8px, calc(var(--film-h) * 0.015), 11px);
-	letter-spacing: 0.22em;
-}
-
+/* frame numbers run along the film's bottom rebate row, under their frames */
 .film-rebate {
 	display: flex;
-	justify-content: space-between;
-	gap: 1rem;
-	padding: calc(var(--film-h) * 0.008) calc(var(--film-h) * 0.01) 0;
+	align-items: center;
+	gap: calc(var(--film-h) * 0.026);
+	padding: calc(var(--film-h) * 0.008) 0 0;
 	font-family: var(--font-mono), ui-monospace, monospace;
 	font-size: clamp(7px, calc(var(--film-h) * 0.012), 9px);
 	letter-spacing: 0.24em;
 	text-transform: uppercase;
 	color: rgba(240, 231, 216, 0.26);
+}
+
+.film-rebate-spacer {
+	flex: 0 0 auto;
+	width: calc(var(--frame-h) * 0.34);
+}
+
+.film-rebate-cell {
+	flex: 0 0 auto;
+	width: var(--frame-w);
+	text-align: center;
+	transition: color 0.35s ease;
+}
+
+.film-rebate-cell.is-active {
+	color: rgba(243, 231, 200, 0.9);
 }
 
 @media (max-width: 720px) {
