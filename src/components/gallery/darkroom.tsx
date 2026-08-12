@@ -5,7 +5,6 @@ import Image from "next/image";
 import {
 	type CSSProperties,
 	type PointerEvent as ReactPointerEvent,
-	type WheelEvent as ReactWheelEvent,
 	useCallback,
 	useEffect,
 	useMemo,
@@ -221,7 +220,6 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 	const rootRef = useRef<HTMLDivElement>(null);
 	const trackRef = useRef<HTMLDivElement>(null);
 	const stripRef = useRef<HTMLDivElement>(null);
-	const xTo = useRef<((v: number) => gsap.core.Tween) | null>(null);
 	const dragRef = useRef<{
 		pointerId: number;
 		startX: number;
@@ -233,7 +231,8 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 	const reduceMotion = useRef(false);
 	const skipClick = useRef(false);
 	const colorCache = useRef(new Map<string, RGB>());
-	const wheelLock = useRef(false);
+	const wheelAccum = useRef(0);
+	const wheelSettle = useRef(0);
 	const indexRef = useRef(0);
 	const rollIndexRef = useRef(0);
 	const rollBusy = useRef(false);
@@ -262,14 +261,11 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 		reduceMotion.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 	}, []);
 
-	// The single owner of animated transport: one quickTo on track x.
 	useEffect(() => {
 		const track = trackRef.current;
 		if (!track) return;
 		gsap.set(track, { x: 0, force3D: true });
-		xTo.current = gsap.quickTo(track, "x", TRANSPORT);
 		return () => {
-			xTo.current = null;
 			gsap.killTweensOf(track);
 		};
 	}, []);
@@ -293,7 +289,7 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 	const centerOn = useCallback(
 		(frameIndex: number, opts?: { immediate?: boolean }) => {
 			const track = trackRef.current;
-			if (!track || !xTo.current) return;
+			if (!track) return;
 			const frames = track.querySelectorAll<HTMLElement>("[data-frame]");
 			const el = frames[frameIndex] ?? frames[0];
 			const frameId = el?.dataset.frame;
@@ -305,7 +301,8 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 				gsap.set(track, { x });
 				return;
 			}
-			xTo.current(x);
+			// Fresh tween per pan; overwrite retargets cleanly mid-flight.
+			gsap.to(track, { x, ...TRANSPORT, overwrite: true });
 		},
 		[measureTargetX],
 	);
@@ -531,20 +528,37 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 		return () => window.removeEventListener("keydown", onKey);
 	}, [goBy, goRollBy, goTo, hotkeys?.open, source.length, toggleZoom]);
 
-	const onWheel = (e: ReactWheelEvent) => {
-		if (rollBusy.current) return;
-		// Default: scroll frames. Shift+wheel switches rolls when multi-roll.
-		const preferRoll = multiRoll && e.shiftKey;
-		const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
-		if (Math.abs(delta) < 8 || wheelLock.current) return;
-		e.preventDefault();
-		wheelLock.current = true;
-		if (preferRoll) goRollBy(delta > 0 ? 1 : -1);
-		else goBy(delta > 0 ? 1 : -1);
-		window.setTimeout(() => {
-			wheelLock.current = false;
-		}, 280);
-	};
+	// Native non-passive wheel: deltas accumulate, one frame per STEP of scroll.
+	// No hard lock, so fast flicks keep switching instead of dropping input.
+	useEffect(() => {
+		const stage = stageRef.current;
+		if (!stage) return;
+		const STEP = 80;
+		const onWheel = (e: WheelEvent) => {
+			if (rollBusy.current) return;
+			// Default: scroll frames. Shift+wheel switches rolls when multi-roll.
+			const preferRoll = multiRoll && e.shiftKey;
+			const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+			if (!delta) return;
+			e.preventDefault();
+			wheelAccum.current += delta;
+			const steps = Math.trunc(wheelAccum.current / STEP);
+			if (steps) {
+				wheelAccum.current -= steps * STEP;
+				if (preferRoll) goRollBy(steps > 0 ? 1 : -1);
+				else goBy(steps);
+			}
+			window.clearTimeout(wheelSettle.current);
+			wheelSettle.current = window.setTimeout(() => {
+				wheelAccum.current = 0;
+			}, 120);
+		};
+		stage.addEventListener("wheel", onWheel, { passive: false });
+		return () => {
+			stage.removeEventListener("wheel", onWheel);
+			window.clearTimeout(wheelSettle.current);
+		};
+	}, [goBy, goRollBy, multiRoll]);
 
 	const snapNearest = useCallback(() => {
 		const stage = stageRef.current;
@@ -687,7 +701,6 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 					rolling && "is-rolling",
 				)}
 				style={{ "--film-sheen": "48%" } as CSSProperties}
-				onWheel={onWheel}
 				onPointerDown={onPointerDown}
 				onPointerMove={onPointerMove}
 				onPointerUp={onPointerUp}

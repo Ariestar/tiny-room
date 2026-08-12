@@ -877,7 +877,6 @@ body {
 }
 
 .film-frame.is-zoomed .film-frame-gate {
-	z-index: 6;
 	transform: translateY(var(--frame-zoom-dy, 0px)) scale(var(--frame-zoom, 1.38));
 }
 
@@ -1113,4 +1112,12 @@ body {
 .film-stage.is-zoomed .film-mask,
 .film-stage.is-zoomed .film-focus-rail {
 	opacity: 0;
+}
+
+/* zoomed: film furniture must never peek past the photo edges */
+.film-stage.is-zoomed .film-edge-hi,
+.film-stage.is-zoomed .film-sprockets,
+.film-stage.is-zoomed .film-rebate {
+	opacity: 0;
+	transition: opacity 0.45s ease;
 }
