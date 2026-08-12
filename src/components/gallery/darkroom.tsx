@@ -2,7 +2,6 @@
 
 import { gsap } from "gsap";
 import Image from "next/image";
-import { useTheme } from "next-themes";
 import {
 	type CSSProperties,
 	type PointerEvent as ReactPointerEvent,
@@ -206,10 +205,7 @@ function sampleAverageColor(url: string): Promise<RGB> {
 export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 	const rolls = useMemo(() => (rollsProp.length > 0 ? rollsProp : DEMO_ROLLS), [rollsProp]);
 
-	const { resolvedTheme } = useTheme();
-	const dark = resolvedTheme !== "light";
 	const hotkeys = useHotkeysOptional();
-
 	const [rollIndex, setRollIndex] = useState(0);
 	const [index, setIndex] = useState(0);
 	const [developed, setDeveloped] = useState(false);
@@ -218,6 +214,7 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 	const [hoverId, setHoverId] = useState<string | null>(null);
 	const [glow, setGlow] = useState<RGB>([196, 92, 42]);
 	const [ready, setReady] = useState<Record<string, boolean>>({});
+	const [photoSize, setPhotoSize] = useState<Record<string, { w: number; h: number }>>({});
 	const [rolling, setRolling] = useState(false);
 
 	const stageRef = useRef<HTMLDivElement>(null);
@@ -230,6 +227,7 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 		origin: number;
 		moved: boolean;
 		lastX: number;
+		frameId: string | null;
 	} | null>(null);
 	const reduceMotion = useRef(false);
 	const skipClick = useRef(false);
@@ -410,12 +408,48 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 		setZoomed((value) => !value);
 	}, [currentReady]);
 
-	/** Restart the bloom (Space / click on the active frame). */
-	const replayDevelop = useCallback(() => {
-		if (!currentReady) return;
-		setDeveloped(false);
-		requestAnimationFrame(() => requestAnimationFrame(() => setDeveloped(true)));
-	}, [currentReady]);
+	/** Fit the active photo to the stage, honoring its natural aspect ratio. */
+	const computeZoomFit = useCallback(() => {
+		const stage = stageRef.current;
+		if (!stage) return { scale: 1.38, dy: 0 };
+		const gate = stage.querySelector<HTMLElement>(".film-frame.is-active .film-frame-gate");
+		if (!gate) return { scale: 1.38, dy: 0 };
+		const wrap = gate.querySelector<HTMLElement>(".film-frame-image-wrap");
+		const rect = stage.getBoundingClientRect();
+		const gateW = gate.offsetWidth;
+		const gateH = gate.offsetHeight;
+		if (!gateW || !gateH) return { scale: 1.38, dy: 0 };
+		const wrapW = wrap?.offsetWidth ?? gateW;
+		const wrapH = wrap?.offsetHeight ?? gateH;
+		if (!wrapW || !wrapH) return { scale: 1.38, dy: 0 };
+		const size = current ? photoSize[current.id] : null;
+		let dispW = wrapW;
+		let dispH = wrapH;
+		if (size?.w && size?.h) {
+			const photoAspect = size.w / size.h;
+			const wrapAspect = wrapW / wrapH;
+			if (photoAspect >= wrapAspect) {
+				dispH = wrapW / photoAspect;
+			} else {
+				dispW = wrapH * photoAspect;
+			}
+		}
+		const totalW = dispW * (gateW / wrapW);
+		const totalH = dispH * (gateH / wrapH);
+		const scale = Math.max(1, Math.min(rect.width / totalW, rect.height / totalH) * 0.98);
+		const gateRect = gate.getBoundingClientRect();
+		const dy = rect.top + rect.height / 2 - (gateRect.top + gateRect.height / 2);
+		return { scale, dy };
+	}, [current, photoSize]);
+
+	const [zoomFit, setZoomFit] = useState({ scale: 1.38, dy: 0 });
+	useEffect(() => {
+		if (!zoomed) return;
+		const apply = () => setZoomFit(computeZoomFit());
+		apply();
+		window.addEventListener("resize", apply);
+		return () => window.removeEventListener("resize", apply);
+	}, [zoomed, computeZoomFit]);
 
 	useEffect(() => {
 		if (!current) return;
@@ -520,12 +554,14 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 		const currentX = Number(gsap.getProperty(track, "x")) || 0;
 		gsap.killTweensOf(track);
 		gsap.set(track, { x: currentX });
+		const target = e.target as HTMLElement | null;
 		dragRef.current = {
 			pointerId: e.pointerId,
 			startX: e.clientX,
 			origin: currentX,
 			moved: false,
 			lastX: e.clientX,
+			frameId: target?.closest("[data-frame]")?.getAttribute("data-frame") ?? null,
 		};
 		setDragging(true);
 		stage.setPointerCapture(e.pointerId);
@@ -558,10 +594,17 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 			stage.releasePointerCapture(e.pointerId);
 		}
 		const moved = drag.moved;
+		const frameId = drag.frameId;
 		dragRef.current = null;
 		setDragging(false);
 		if (stage) stage.style.setProperty("--film-sheen", "48%");
-		if (moved) snapNearest();
+		if (moved) {
+			snapNearest();
+		} else if (frameId) {
+			const idx = source.findIndex((p) => p.id === frameId);
+			if (idx === indexRef.current) toggleZoom();
+			else if (idx >= 0) goTo(idx);
+		}
 		requestAnimationFrame(() => {
 			skipClick.current = false;
 		});
@@ -569,7 +612,7 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 
 	if (!roll || !current) {
 		return (
-			<div className={cn("darkroom", dark ? "darkroom-dark" : "darkroom-light")}>
+			<div className="darkroom darkroom-dark">
 				<div className="darkroom-empty">还没有留下的瞬间。</div>
 			</div>
 		);
@@ -577,17 +620,12 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 
 	const roomStyle = {
 		"--room-glow": `${glow[0]}, ${glow[1]}, ${glow[2]}`,
+		"--frame-zoom": String(zoomFit.scale),
+		"--frame-zoom-dy": `${zoomFit.dy}px`,
 	} as CSSProperties;
 
 	return (
-		<div
-			className={cn(
-				"darkroom",
-				dark ? "darkroom-dark" : "darkroom-light",
-				developed && "is-room-lit",
-			)}
-			style={roomStyle}
-		>
+		<div className={cn("darkroom", "darkroom-dark", developed && "is-room-lit")} style={roomStyle}>
 			<div className="darkroom-wash" aria-hidden />
 			<div className="darkroom-ambient" aria-hidden />
 			<div className="darkroom-vignette" aria-hidden />
@@ -686,7 +724,7 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 											onClick={() => {
 												if (skipClick.current || dragging || rolling) return;
 												if (active) {
-													replayDevelop();
+													toggleZoom();
 													return;
 												}
 												goTo(i);
@@ -705,7 +743,21 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 														loading={active || near || ad <= 2 ? "eager" : "lazy"}
 														unoptimized={photo.imageUrl.includes("picsum.photos")}
 														draggable={false}
-														onLoad={() => markReady(photo.id)}
+														onLoad={(e) => {
+															const img = e.currentTarget;
+															const id = photo.id;
+															if (img.naturalWidth && img.naturalHeight) {
+																setPhotoSize((prev) =>
+																	prev[id]
+																		? prev
+																		: {
+																				...prev,
+																				[id]: { w: img.naturalWidth, h: img.naturalHeight },
+																			},
+																);
+															}
+															markReady(id);
+														}}
 													/>
 													{/* color bloom over mono, expanded by radial mask */}
 													{loaded && ad <= 2 && (

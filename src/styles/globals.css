@@ -391,16 +391,6 @@ body {
 	isolation: isolate;
 }
 
-.darkroom-light {
-	--dr-bg: #e6dfd3;
-	--dr-fg: #1c1712;
-	--dr-muted: rgba(28, 23, 18, 0.48);
-	--dr-film: #1a1612;
-	--dr-film-hi: #2f2820;
-	--dr-sprocket: #0a0908;
-	--dr-gate: #080706;
-}
-
 .darkroom-wash {
 	pointer-events: none;
 	position: absolute;
@@ -410,12 +400,6 @@ body {
 		radial-gradient(ellipse 90% 60% at 50% 45%, rgba(42, 28, 18, 0.35), transparent 70%),
 		linear-gradient(180deg, #0c0a08 0%, #070605 45%, #050403 100%);
 	transition: background 0.9s ease;
-}
-
-.darkroom-light .darkroom-wash {
-	background:
-		radial-gradient(ellipse 90% 60% at 50% 45%, rgba(255, 248, 236, 0.65), transparent 70%),
-		linear-gradient(180deg, #efe7db 0%, #e6dfd3 50%, #ddd4c6 100%);
 }
 
 /* photo-driven room light */
@@ -445,15 +429,6 @@ body {
 	opacity: 1;
 }
 
-.darkroom-light .darkroom-ambient {
-	background: radial-gradient(
-		ellipse at center,
-		rgba(var(--room-glow), 0.16),
-		rgba(var(--room-glow), 0.05) 46%,
-		transparent 72%
-	);
-}
-
 .darkroom-vignette {
 	pointer-events: none;
 	position: absolute;
@@ -467,15 +442,6 @@ body {
 	);
 }
 
-.darkroom-light .darkroom-vignette {
-	background: radial-gradient(
-		ellipse 64% 50% at 50% 48%,
-		transparent 20%,
-		rgba(68, 40, 18, 0.08) 72%,
-		rgba(68, 40, 18, 0.18) 100%
-	);
-}
-
 .darkroom-grain {
 	pointer-events: none;
 	position: absolute;
@@ -485,11 +451,6 @@ body {
 	mix-blend-mode: overlay;
 	background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
 	background-size: 180px 180px;
-}
-
-.darkroom-light .darkroom-grain {
-	opacity: 0.05;
-	mix-blend-mode: multiply;
 }
 
 .darkroom-chrome,
@@ -909,7 +870,7 @@ body {
 
 .film-frame.is-zoomed .film-frame-gate {
 	z-index: 6;
-	transform: scale(1.38);
+	transform: translateY(var(--frame-zoom-dy, 0px)) scale(var(--frame-zoom, 1.38));
 }
 
 /* image stack: mono always under color; color blooms from center */
@@ -1015,14 +976,14 @@ body {
 	opacity: 1;
 	filter: none;
 	transform: scale(1);
-	-webkit-mask-size: 420% 420%;
-	mask-size: 420% 420%;
+	-webkit-mask-size: 1250% 1250%;
+	mask-size: 1250% 1250%;
 	transition:
 		opacity 0.22s ease,
 		filter 1.55s cubic-bezier(0.12, 0.75, 0.18, 1),
 		transform 1.55s cubic-bezier(0.12, 0.75, 0.18, 1),
-		-webkit-mask-size 1.75s cubic-bezier(0.08, 0.7, 0.16, 1),
-		mask-size 1.75s cubic-bezier(0.08, 0.7, 0.16, 1);
+		-webkit-mask-size 2.7s cubic-bezier(0.08, 0.7, 0.16, 1),
+		mask-size 2.7s cubic-bezier(0.08, 0.7, 0.16, 1);
 }
 
 .film-frame-grade {
@@ -1128,8 +1089,8 @@ body {
 
 	.film-frame.is-active.is-developed.is-loaded .film-frame-color {
 		opacity: 1;
-		-webkit-mask-size: 280% 280%;
-		mask-size: 280% 280%;
+		-webkit-mask-size: 1250% 1250%;
+		mask-size: 1250% 1250%;
 	}
 }
 
