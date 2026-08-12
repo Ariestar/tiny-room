@@ -744,17 +744,12 @@ body {
 	flex: 0 0 auto;
 	height: calc(var(--film-h) * 0.044);
 	margin: calc(var(--film-h) * 0.004) calc(var(--film-h) * 0.008);
-	/* CSS pattern replaces N DOM holes — same look, zero node cost */
-	background-image: radial-gradient(
-		ellipse closest-side,
-		var(--dr-sprocket) 0 66%,
-		transparent 70%
-	);
-	background-size: calc(var(--film-h) * 0.046) calc(var(--film-h) * 0.02);
+	/* crisp rounded-rect perforations with inner shading, one SVG tile per hole */
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='16' viewBox='0 0 30 16'%3E%3Crect width='30' height='1' fill='rgba(255,255,255,0.08)'/%3E%3Crect y='15' width='30' height='1' fill='rgba(0,0,0,0.5)'/%3E%3Crect x='6' y='3' width='18' height='10' rx='2.5' fill='%23030201'/%3E%3Crect x='6.5' y='3.5' width='17' height='3' rx='1.5' fill='rgba(255,255,255,0.05)'/%3E%3Crect x='6.5' y='10.5' width='17' height='2.5' rx='1.2' fill='rgba(0,0,0,0.6)'/%3E%3C/svg%3E");
+	background-size: calc(var(--film-h) * 0.05) calc(var(--film-h) * 0.021);
 	background-repeat: repeat-x;
 	background-position: center;
 	opacity: 0.95;
-	filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.03));
 }
 
 .film-frames {
