@@ -10,8 +10,6 @@ export interface HotkeyCommand {
 	scope: HotkeyScope;
 	/** Optional group heading in the overlay */
 	group?: string;
-	/** If true, only shown when that scope is active */
-	when?: HotkeyScope | HotkeyScope[];
 }
 
 /** Canonical catalog — UI source of truth. Runtime handlers register separately. */
@@ -74,7 +72,6 @@ export const HOTKEY_CATALOG: HotkeyCommand[] = [
 		keys: ["Scroll", "Drag"],
 		scope: "blog",
 		group: "笔记河",
-		when: "blog",
 	},
 	{
 		id: "blog.note.prev",
@@ -82,7 +79,6 @@ export const HOTKEY_CATALOG: HotkeyCommand[] = [
 		keys: ["←"],
 		scope: "blog",
 		group: "笔记河",
-		when: "blog",
 	},
 	{
 		id: "blog.note.next",
@@ -90,7 +86,6 @@ export const HOTKEY_CATALOG: HotkeyCommand[] = [
 		keys: ["→"],
 		scope: "blog",
 		group: "笔记河",
-		when: "blog",
 	},
 	{
 		id: "blog.zoom",
@@ -98,7 +93,6 @@ export const HOTKEY_CATALOG: HotkeyCommand[] = [
 		keys: ["Ctrl+Scroll", "↑", "↓"],
 		scope: "blog",
 		group: "笔记河",
-		when: "blog",
 	},
 	{
 		id: "blog.zoom.fit",
@@ -106,7 +100,6 @@ export const HOTKEY_CATALOG: HotkeyCommand[] = [
 		keys: ["1"],
 		scope: "blog",
 		group: "笔记河",
-		when: "blog",
 	},
 	{
 		id: "blog.zoom.year",
@@ -114,7 +107,6 @@ export const HOTKEY_CATALOG: HotkeyCommand[] = [
 		keys: ["2"],
 		scope: "blog",
 		group: "笔记河",
-		when: "blog",
 	},
 	{
 		id: "blog.zoom.reset",
@@ -122,7 +114,6 @@ export const HOTKEY_CATALOG: HotkeyCommand[] = [
 		keys: ["0"],
 		scope: "blog",
 		group: "笔记河",
-		when: "blog",
 	},
 	{
 		id: "blog.labels",
@@ -130,7 +121,6 @@ export const HOTKEY_CATALOG: HotkeyCommand[] = [
 		keys: ["L"],
 		scope: "blog",
 		group: "笔记河",
-		when: "blog",
 	},
 	{
 		id: "blog.ends",
@@ -138,7 +128,6 @@ export const HOTKEY_CATALOG: HotkeyCommand[] = [
 		keys: ["Home", "End"],
 		scope: "blog",
 		group: "笔记河",
-		when: "blog",
 	},
 
 	// post
@@ -148,7 +137,6 @@ export const HOTKEY_CATALOG: HotkeyCommand[] = [
 		keys: ["Esc", "Backspace"],
 		scope: "post",
 		group: "阅读",
-		when: "post",
 	},
 	{
 		id: "post.top",
@@ -156,7 +144,6 @@ export const HOTKEY_CATALOG: HotkeyCommand[] = [
 		keys: ["T"],
 		scope: "post",
 		group: "阅读",
-		when: "post",
 	},
 
 	// gallery darkroom
@@ -166,7 +153,6 @@ export const HOTKEY_CATALOG: HotkeyCommand[] = [
 		keys: ["←"],
 		scope: "gallery",
 		group: "暗房",
-		when: "gallery",
 	},
 	{
 		id: "gallery.next",
@@ -174,7 +160,6 @@ export const HOTKEY_CATALOG: HotkeyCommand[] = [
 		keys: ["→"],
 		scope: "gallery",
 		group: "暗房",
-		when: "gallery",
 	},
 	{
 		id: "gallery.develop",
@@ -182,7 +167,6 @@ export const HOTKEY_CATALOG: HotkeyCommand[] = [
 		keys: ["Space"],
 		scope: "gallery",
 		group: "暗房",
-		when: "gallery",
 	},
 	{
 		id: "gallery.ends",
@@ -190,7 +174,6 @@ export const HOTKEY_CATALOG: HotkeyCommand[] = [
 		keys: ["Home", "End"],
 		scope: "gallery",
 		group: "暗房",
-		when: "gallery",
 	},
 	{
 		id: "gallery.roll.prev",
@@ -198,7 +181,6 @@ export const HOTKEY_CATALOG: HotkeyCommand[] = [
 		keys: ["[", "↑"],
 		scope: "gallery",
 		group: "暗房",
-		when: "gallery",
 	},
 	{
 		id: "gallery.roll.next",
@@ -206,7 +188,6 @@ export const HOTKEY_CATALOG: HotkeyCommand[] = [
 		keys: ["]", "↓"],
 		scope: "gallery",
 		group: "暗房",
-		when: "gallery",
 	},
 ];
 
@@ -221,10 +202,5 @@ export function scopeFromPath(pathname: string): HotkeyScope {
 }
 
 export function commandsForScope(scope: HotkeyScope): HotkeyCommand[] {
-	return HOTKEY_CATALOG.filter((c) => {
-		if (c.scope === "global") return true;
-		if (!c.when) return c.scope === scope;
-		const when = Array.isArray(c.when) ? c.when : [c.when];
-		return when.includes(scope);
-	});
+	return HOTKEY_CATALOG.filter((c) => c.scope === "global" || c.scope === scope);
 }

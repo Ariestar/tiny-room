@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { LenisProvider } from "@/components/animation/lenis-provider";
-import { Providers } from "@/components/providers";
+import { HotkeyProvider } from "@/components/hotkeys/hotkey-provider";
 import "@/styles/globals.css";
 
 const sans = Inter({
@@ -26,7 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 			<body className={`${sans.variable} ${mono.variable} antialiased`}>
 				<ThemeProvider attribute="class" defaultTheme="system" enableSystem>
 					<LenisProvider>
-						<Providers>{children}</Providers>
+						<HotkeyProvider>{children}</HotkeyProvider>
 					</LenisProvider>
 				</ThemeProvider>
 			</body>

@@ -10,7 +10,9 @@ export function GalleryClient() {
 
 	useEffect(() => {
 		let cancelled = false;
-		fetch("/api/gallery/items")
+		const controller = new AbortController();
+		const timer = setTimeout(() => controller.abort(), 8000);
+		fetch("/api/gallery/items", { signal: controller.signal })
 			.then((r) => r.json())
 			.then((data: GalleryPhoto[]) => {
 				if (cancelled) return;
@@ -19,9 +21,11 @@ export function GalleryClient() {
 			})
 			.catch(() => {
 				if (!cancelled) setRolls([]);
-			});
+			})
+			.finally(() => clearTimeout(timer));
 		return () => {
 			cancelled = true;
+			controller.abort();
 		};
 	}, []);
 

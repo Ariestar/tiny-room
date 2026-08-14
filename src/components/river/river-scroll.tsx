@@ -595,21 +595,9 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 	const yearBtnStyle = (
 		y: string,
 	): { color: string; barWidth: number; barBg: string; barShadow: string } => {
-		const on = y === activeYear;
-		const focused = focusYear !== null;
 		const c = hexOf(adaptTheme(YEAR_THEME[y] ?? FALLBACK, dark).lit);
-		if (focused) {
-			if (y === focusYear) {
-				return { color: c, barWidth: 28, barBg: c, barShadow: `0 0 12px ${c}` };
-			}
-			return {
-				color: dark ? "rgba(255,255,255,0.28)" : "rgba(28,25,23,0.35)",
-				barWidth: 12,
-				barBg: dark ? "rgba(255,255,255,0.2)" : "rgba(28,25,23,0.18)",
-				barShadow: "none",
-			};
-		}
-		return on
+		const lit = focusYear !== null ? y === focusYear : y === activeYear;
+		return lit
 			? { color: c, barWidth: 28, barBg: c, barShadow: `0 0 12px ${c}` }
 			: {
 					color: dark ? "rgba(255,255,255,0.28)" : "rgba(28,25,23,0.35)",

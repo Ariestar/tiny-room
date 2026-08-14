@@ -27,13 +27,7 @@ interface HotkeyContextValue {
 
 const HotkeyContext = createContext<HotkeyContextValue | null>(null);
 
-export function useHotkeys() {
-	const ctx = useContext(HotkeyContext);
-	if (!ctx) throw new Error("useHotkeys must be used within HotkeyProvider");
-	return ctx;
-}
-
-/** Optional — safe when provider missing (e.g. tests) */
+/** Safe when the provider is missing (e.g. tests). */
 export function useHotkeysOptional() {
 	return useContext(HotkeyContext);
 }

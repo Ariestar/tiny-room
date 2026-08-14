@@ -32,10 +32,12 @@ export default function GalleryAdminPage() {
 
 	const loadData = useCallback(async () => {
 		setError(null);
+		const controller = new AbortController();
+		const timer = setTimeout(() => controller.abort(), 8000);
 		try {
 			const [itemsRes, albumsRes] = await Promise.all([
-				fetch("/api/gallery/items/admin"),
-				fetch("/api/gallery/albums"),
+				fetch("/api/gallery/items/admin", { signal: controller.signal }),
+				fetch("/api/gallery/albums", { signal: controller.signal }),
 			]);
 			if (!itemsRes.ok || !albumsRes.ok) throw new Error("加载失败");
 			setItems(await itemsRes.json());
@@ -43,6 +45,7 @@ export default function GalleryAdminPage() {
 		} catch {
 			setError("加载失败，请检查网络或登录状态");
 		} finally {
+			clearTimeout(timer);
 			setLoading(false);
 		}
 	}, []);
