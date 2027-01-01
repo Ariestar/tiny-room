@@ -1,13 +1,5 @@
-import { Noto_Serif_SC } from "next/font/google";
 import { RiverScroll } from "@/components/river/river-scroll";
 import { getPublishedPosts } from "@/lib/content";
-
-const serif = Noto_Serif_SC({
-	weight: ["400", "600", "700"],
-	subsets: ["latin"],
-	variable: "--font-serif",
-	display: "swap",
-});
 
 export const metadata = { title: "Notes" };
 
@@ -20,9 +12,5 @@ export default function BlogPage() {
 		tags: p.tags,
 	}));
 
-	return (
-		<div className={serif.variable}>
-			<RiverScroll posts={posts} />
-		</div>
-	);
+	return <RiverScroll posts={posts} />;
 }

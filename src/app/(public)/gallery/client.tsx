@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { Darkroom } from "@/components/gallery/darkroom";
+import { SiteNav } from "@/components/ui/site-nav";
 import type { GalleryPhoto, GalleryRoll } from "@/lib/gallery/rolls";
 import { groupPhotosIntoRolls } from "@/lib/gallery/rolls";
 
 export function GalleryClient() {
+	const [failed, setFailed] = useState(false);
 	const [rolls, setRolls] = useState<GalleryRoll[] | null>(null);
 
 	useEffect(() => {
@@ -13,14 +15,18 @@ export function GalleryClient() {
 		const controller = new AbortController();
 		const timer = setTimeout(() => controller.abort(), 8000);
 		fetch("/api/gallery/items", { signal: controller.signal })
-			.then((r) => r.json())
+			.then((r) => {
+				if (!r.ok) throw new Error(r.statusText);
+				return r.json();
+			})
 			.then((data: GalleryPhoto[]) => {
 				if (cancelled) return;
-				const photos = Array.isArray(data) ? data : [];
+				if (!Array.isArray(data)) throw new Error("Invalid gallery response");
+				const photos = data;
 				setRolls(groupPhotosIntoRolls(photos));
 			})
 			.catch(() => {
-				if (!cancelled) setRolls([]);
+				if (!cancelled) setFailed(true);
 			})
 			.finally(() => clearTimeout(timer));
 		return () => {
@@ -34,7 +40,18 @@ export function GalleryClient() {
 			<div className="darkroom darkroom-dark darkroom-loading">
 				<div className="darkroom-vignette" aria-hidden />
 				<div className="darkroom-grain" aria-hidden />
-				<div className="darkroom-loading-mark">·</div>
+				<SiteNav active="darkroom" tone="dark" hideTheme />
+				{failed ? (
+					<button
+						type="button"
+						className="relative z-10 text-white"
+						onClick={() => window.location.reload()}
+					>
+						照片加载失败，点击重试
+					</button>
+				) : (
+					<div className="darkroom-loading-mark">·</div>
+				)}
 			</div>
 		);
 	}

@@ -65,6 +65,30 @@ export const HOTKEY_CATALOG: HotkeyCommand[] = [
 		group: "全局",
 	},
 
+	// home foyer
+	{
+		id: "home.river",
+		label: "笔记河",
+		keys: ["1"],
+		scope: "home",
+		group: "门厅",
+	},
+	{
+		id: "home.darkroom",
+		label: "暗房",
+		keys: ["2"],
+		scope: "home",
+		group: "门厅",
+	},
+
+	{
+		id: "home.taste",
+		label: "味觉图",
+		keys: ["3"],
+		scope: "home",
+		group: "门厅",
+	},
+
 	// blog river
 	{
 		id: "blog.pan",
@@ -162,8 +186,15 @@ export const HOTKEY_CATALOG: HotkeyCommand[] = [
 		group: "暗房",
 	},
 	{
+		id: "gallery.sheet",
+		label: "印样 / 快速翻图",
+		keys: ["I"],
+		scope: "gallery",
+		group: "暗房",
+	},
+	{
 		id: "gallery.develop",
-		label: "显影上色",
+		label: "放大或还原照片",
 		keys: ["Space"],
 		scope: "gallery",
 		group: "暗房",

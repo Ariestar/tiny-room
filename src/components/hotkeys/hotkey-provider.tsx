@@ -270,18 +270,15 @@ export function HotkeyProvider({ children }: { children: ReactNode }) {
 						aria-label="关闭"
 						onClick={() => setOpen(false)}
 					/>
-					<div className="relative z-10 w-full max-w-lg overflow-hidden rounded-2xl border border-border bg-background/95 shadow-[0_30px_80px_rgba(0,0,0,0.35)] backdrop-blur-xl">
+					<div className="relative z-10 w-full max-w-lg overflow-hidden rounded-md border border-border bg-background">
 						<div className="flex items-center justify-between border-b border-border px-5 py-4">
 							<div>
-								<div className="font-mono text-[10px] uppercase tracking-[0.28em] text-muted-foreground">
-									shortcuts
-								</div>
-								<div className="mt-1 font-serif text-lg text-foreground">快捷键</div>
+								<div className="font-semibold text-lg text-foreground">快捷键</div>
 							</div>
 							<button
 								type="button"
 								onClick={() => setOpen(false)}
-								className="rounded-md border border-border px-2 py-1 font-mono text-[10px] tracking-wider text-muted-foreground transition-colors hover:text-foreground"
+								className="rounded-md border border-border px-2 py-1 font-mono text-xs tracking-wider text-muted-foreground transition-colors hover:text-foreground"
 							>
 								ESC
 							</button>
@@ -293,9 +290,7 @@ export function HotkeyProvider({ children }: { children: ReactNode }) {
 						>
 							{groups.map(([group, items]) => (
 								<section key={group}>
-									<div className="mb-2.5 font-mono text-[10px] uppercase tracking-[0.24em] text-muted-foreground">
-										{group}
-									</div>
+									<div className="mb-2.5 text-sm font-medium text-muted-foreground">{group}</div>
 									<ul className="space-y-1.5">
 										{items.map((cmd) => (
 											<li
@@ -307,7 +302,7 @@ export function HotkeyProvider({ children }: { children: ReactNode }) {
 													{cmd.keys.map((k) => (
 														<kbd
 															key={k}
-															className="rounded border border-border bg-muted/80 px-1.5 py-0.5 font-mono text-[10px] tracking-wide text-muted-foreground"
+															className="rounded border border-border bg-muted/80 px-1.5 py-0.5 font-mono text-xs tracking-wide text-muted-foreground"
 														>
 															{k}
 														</kbd>
@@ -318,10 +313,6 @@ export function HotkeyProvider({ children }: { children: ReactNode }) {
 									</ul>
 								</section>
 							))}
-						</div>
-
-						<div className="border-t border-border px-5 py-3 font-mono text-[10px] tracking-[0.18em] text-muted-foreground">
-							? 开关 · 当前 {scope}
 						</div>
 					</div>
 				</div>

@@ -2,8 +2,8 @@
 
 import { gsap } from "gsap";
 import { useTheme } from "next-themes";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useHotkeysOptional } from "@/components/hotkeys/hotkey-provider";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { SiteNav } from "@/components/ui/site-nav";
 import { computeFit } from "@/lib/river/fit";
 import {
 	adaptTheme,
@@ -47,7 +47,9 @@ const FOCUS_DURATION = 950;
 
 export function RiverScroll({ posts: rawPosts }: Props) {
 	const { resolvedTheme } = useTheme();
-	const dark = resolvedTheme !== "light";
+	const [mounted, setMounted] = useState(false);
+	useEffect(() => setMounted(true), []);
+	const dark = mounted ? resolvedTheme !== "light" : true;
 	const darkRef = useRef(dark);
 	darkRef.current = dark;
 
@@ -114,7 +116,6 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 		return [...s];
 	}, [posts]);
 
-	const hotkeys = useHotkeysOptional();
 	const focusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	useEffect(() => {
@@ -465,7 +466,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 		let active = false;
 		const onDown = (e: PointerEvent) => {
 			const t = e.target as HTMLElement | null;
-			if (t?.closest?.("[data-river-ui]")) return;
+			if (t?.closest?.("[data-river-ui], .site-chrome")) return;
 			active = true;
 			downX = lastX = e.clientX;
 			isDraggingRef.current = false;
@@ -620,80 +621,43 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 			<div className="river-grain pointer-events-none absolute inset-0 z-[6] opacity-[0.08]" />
 
 			{/* top */}
-			<div
-				data-river-ui
-				className={`absolute inset-x-0 top-0 z-20 flex items-start justify-between px-6 pt-6 transition-all duration-700 ${
-					entered ? "translate-y-0 opacity-100" : "-translate-y-3 opacity-0"
-				}`}
-			>
-				<a
-					href="/"
-					className="group inline-flex items-center gap-2.5 text-[11px] tracking-[0.28em] transition-colors"
-					style={{ color: dark ? "rgba(255,255,255,0.4)" : "rgba(28,25,23,0.45)" }}
-				>
-					<span className="relative flex h-2 w-2">
-						<span
-							className="absolute inset-0 animate-ping rounded-full opacity-50"
-							style={{ background: litHex }}
-						/>
-						<span className="relative h-2 w-2 rounded-full" style={{ background: litHex }} />
-					</span>
-					<span className="font-mono uppercase">tiny.room</span>
-				</a>
-				<div className="text-right">
-					<div
-						className="font-mono text-[10px] tracking-[0.32em]"
-						style={{ color: dark ? "rgba(255,255,255,0.3)" : "rgba(28,25,23,0.35)" }}
-					>
-						{String(posts.length).padStart(2, "0")}
-					</div>
-					<div
-						className="mt-1 font-mono text-[10px] tracking-[0.2em]"
-						style={{ color: dark ? "rgba(255,255,255,0.22)" : "rgba(28,25,23,0.28)" }}
-					>
-						<span>{zoomHud}</span>
-						<span className="mx-1.5 opacity-40">·</span>
-						<button
-							type="button"
-							data-river-ui
-							onClick={() => setLabelsOn((v) => !v)}
-							className={`transition-colors ${labelsOn ? "opacity-100" : "opacity-55 hover:opacity-100"}`}
-							title="标题 L"
-						>
-							Aa
-						</button>
-						<span className="mx-1.5 opacity-40">·</span>
-						<button
-							type="button"
-							data-river-ui
-							onClick={() => fitAllRef.current()}
-							className="opacity-55 transition-colors hover:opacity-100"
-							title="全部 1"
-						>
-							全部
-						</button>
-						<span className="mx-1.5 opacity-40">·</span>
-						<button
-							type="button"
-							data-river-ui
-							onClick={() => fitYearRef.current()}
-							className="opacity-55 transition-colors hover:opacity-100"
-							title="年份 2"
-						>
-							年
-						</button>
-						<span className="mx-1.5 opacity-40">·</span>
-						<button
-							type="button"
-							data-river-ui
-							onClick={() => hotkeys?.toggle()}
-							className="opacity-70 transition-colors hover:opacity-100"
-							title="快捷键"
-						>
-							?
-						</button>
-					</div>
-				</div>
+			<div className={`transition-opacity duration-700 ${entered ? "opacity-100" : "opacity-0"}`}>
+				<SiteNav
+					active="river"
+					actions={
+						<span className="site-nav-tools" data-river-ui>
+							<span className="site-nav-tools-readout">{zoomHud}</span>
+							<i aria-hidden="true" />
+							<button
+								type="button"
+								data-river-ui
+								onClick={() => setLabelsOn((v) => !v)}
+								className={labelsOn ? "is-on" : undefined}
+								title="标题 L"
+							>
+								Aa
+							</button>
+							<i aria-hidden="true" />
+							<button
+								type="button"
+								data-river-ui
+								onClick={() => fitAllRef.current()}
+								title="全部 1"
+							>
+								全部
+							</button>
+							<i aria-hidden="true" />
+							<button
+								type="button"
+								data-river-ui
+								onClick={() => fitYearRef.current()}
+								title="年份 2"
+							>
+								年
+							</button>
+						</span>
+					}
+				/>
 			</div>
 
 			{/* year rail */}
@@ -739,37 +703,18 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 					}`}
 				>
 					<div
-						className="note-card border px-5 py-4 shadow-[0_24px_80px_rgba(0,0,0,0.18)] backdrop-blur-xl"
-						style={{
-							background: dark ? "rgba(0,0,0,0.45)" : "rgba(255,255,255,0.72)",
-							borderColor: dark ? "rgba(255,255,255,0.08)" : "rgba(28,25,23,0.1)",
-						}}
+						className="note-card river-note-card"
+						style={{ "--note-accent": litHex } as CSSProperties}
 					>
-						<div className="flex items-baseline gap-3 font-mono text-[10px] tracking-[0.28em]">
-							<span style={{ color: `${litHex}bb` }}>{note.year}</span>
-							<span className={dark ? "text-white/15" : "text-stone-300"}>/</span>
-							<span style={{ color: dark ? "rgba(255,255,255,0.4)" : "rgba(28,25,23,0.4)" }}>
-								{note.date}
-							</span>
+						<div className="river-note-meta">
+							<span className="river-note-year">{note.year}</span>
+							<span className="river-note-slash">/</span>
+							<span>{note.date}</span>
 						</div>
-						<div
-							className="mt-2.5 font-serif text-[18px] leading-snug tracking-wide"
-							style={{ color: dark ? "rgba(250,250,249,0.95)" : "rgba(28,25,23,0.92)" }}
-						>
-							{note.title}
-						</div>
-						<div className="mt-3 flex flex-wrap gap-1.5">
+						<div className="river-note-title">{note.title}</div>
+						<div className="river-note-tags">
 							{note.tags.slice(0, 3).map((tag) => (
-								<span
-									key={tag}
-									className={
-										dark
-											? "border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] tracking-wide text-white/45"
-											: "border border-stone-900/10 bg-stone-900/5 px-2 py-0.5 text-[10px] tracking-wide text-stone-600"
-									}
-								>
-									{tag}
-								</span>
+								<span key={tag}>{tag}</span>
 							))}
 						</div>
 					</div>

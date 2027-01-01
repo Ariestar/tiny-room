@@ -21,7 +21,7 @@
 	"lint-staged": {
 		"*.{ts,tsx,js,mjs,cjs}": "biome check --write",
 		"*.css": "biome check --write",
-		"*.{json,md}": "biome check --write"
+		"*.json": "biome check --write"
 	},
 	"dependencies": {
 		"@amap/amap-jsapi-loader": "^1.0.1",

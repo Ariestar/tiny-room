@@ -1,6 +1,7 @@
 "use client";
 
 import { gsap } from "gsap";
+import { LayoutGrid, X } from "lucide-react";
 import Image from "next/image";
 import {
 	type CSSProperties,
@@ -12,6 +13,7 @@ import {
 	useState,
 } from "react";
 import { useHotkeysOptional } from "@/components/hotkeys/hotkey-provider";
+import { SiteNav } from "@/components/ui/site-nav";
 import type { GalleryRoll } from "@/lib/gallery/rolls";
 import { computeZoomFit } from "@/lib/gallery/zoom";
 import { cn } from "@/lib/utils/cn";
@@ -151,6 +153,14 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 	const [colorReady, setColorReady] = useState<Record<string, boolean>>({});
 	const [photoSize, setPhotoSize] = useState<Record<string, { w: number; h: number }>>({});
 	const [rolling, setRolling] = useState(false);
+	const [sheetOpen, setSheetOpen] = useState(false);
+	const sheetRef = useRef<HTMLDialogElement>(null);
+	useEffect(() => {
+		const sheet = sheetRef.current;
+		if (!sheetOpen || !sheet) return;
+		sheet.showModal();
+		return () => sheet.close();
+	}, [sheetOpen]);
 
 	const stageRef = useRef<HTMLDivElement>(null);
 	const rootRef = useRef<HTMLDivElement>(null);
@@ -408,11 +418,35 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
-			if (hotkeys?.open) return;
+			if (
+				hotkeys?.open ||
+				e.metaKey ||
+				e.ctrlKey ||
+				e.altKey ||
+				(e.repeat && e.key.toLowerCase() === "i")
+			)
+				return;
 			const tag = (e.target as HTMLElement | null)?.tagName;
 			if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 			if ((e.target as HTMLElement | null)?.isContentEditable) return;
 
+			if (sheetOpen) {
+				if (e.key === "Escape" || e.key.toLowerCase() === "i") {
+					e.preventDefault();
+					setSheetOpen(false);
+				}
+				return;
+			}
+			if (e.key.toLowerCase() === "i") {
+				e.preventDefault();
+				setSheetOpen(true);
+				return;
+			}
+			if (e.key === " " && (tag === "BUTTON" || tag === "A")) return;
+			if (e.key === "Escape" && zoomed) {
+				toggleZoom();
+				return;
+			}
 			if (e.key === "ArrowLeft") {
 				e.preventDefault();
 				goBy(-1);
@@ -438,7 +472,7 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [goBy, goRollBy, goTo, hotkeys?.open, source.length, toggleZoom]);
+	}, [goBy, goRollBy, goTo, hotkeys?.open, sheetOpen, zoomed, source.length, toggleZoom]);
 
 	// Native non-passive wheel: deltas accumulate, one frame per STEP of scroll.
 	// No hard lock, so fast flicks keep switching instead of dropping input.
@@ -561,7 +595,8 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 	if (!roll || !current) {
 		return (
 			<div className="darkroom darkroom-dark">
-				<div className="darkroom-empty">还没有留下的瞬间。</div>
+				<SiteNav active="darkroom" tone="dark" hideTheme />
+				<div className="darkroom-empty">还没有照片</div>
 			</div>
 		);
 	}
@@ -584,10 +619,28 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 			<div className="darkroom-vignette" aria-hidden />
 			<div className="darkroom-grain" aria-hidden />
 
+			<SiteNav
+				active="darkroom"
+				tone="dark"
+				hideTheme
+				actions={
+					<button
+						type="button"
+						className={`site-chrome-btn site-chrome-text ${sheetOpen ? "is-on" : ""}`}
+						onClick={() => setSheetOpen((v) => !v)}
+						aria-pressed={sheetOpen}
+						title="印样 I"
+					>
+						<LayoutGrid size={13} strokeWidth={1.6} aria-hidden="true" />
+						<span>印样</span>
+					</button>
+				}
+			/>
+
 			<header className="darkroom-chrome">
 				<div className="darkroom-chrome-row">
 					<div className="darkroom-brand">
-						<span className="darkroom-brand-mark">tiny.room</span>
+						<span className="darkroom-brand-mark">映</span>
 						<span className="darkroom-brand-sep" />
 						<span className="darkroom-brand-room">暗房</span>
 					</div>
@@ -769,6 +822,62 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 					</div>
 				</div>
 			</div>
+
+			{sheetOpen && (
+				<dialog
+					ref={sheetRef}
+					data-lenis-prevent=""
+					className="contact-sheet"
+					onCancel={() => setSheetOpen(false)}
+					aria-label={`${roll.name} 印样`}
+				>
+					<div className="contact-sheet-head">
+						<div>
+							<span>印样</span>
+							<b>{roll.name}</b>
+						</div>
+						<span className="contact-sheet-meta">{source.length} 张照片</span>
+						<button
+							type="button"
+							className="contact-sheet-close"
+							onClick={() => setSheetOpen(false)}
+							aria-label="关闭印样"
+						>
+							<X size={16} strokeWidth={1.6} />
+						</button>
+					</div>
+					<div className="contact-sheet-grid">
+						{source.map((photo, i) => (
+							<button
+								key={photo.id}
+								type="button"
+								className={cn("cs-card", i === index && "is-sel")}
+								onClick={() => {
+									setSheetOpen(false);
+									goTo(i);
+								}}
+								aria-label={photo.title || `第 ${i + 1} 格`}
+							>
+								<span className="cs-media">
+									<Image
+										src={photo.imageUrl}
+										alt=""
+										fill
+										sizes="(max-width: 900px) 70vw, 30vw"
+										unoptimized={photo.imageUrl.includes("picsum.photos")}
+										draggable={false}
+									/>
+								</span>
+								<span className="cs-mask" aria-hidden="true" />
+								<span className="cs-type">{i + 1}</span>
+
+								<span className="cs-cap">{photo.title || "未命名"}</span>
+								<span className="cs-date">{shortDate(photo.createdAt)}</span>
+							</button>
+						))}
+					</div>
+				</dialog>
+			)}
 		</div>
 	);
 }
