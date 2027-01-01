@@ -238,6 +238,20 @@
 	color: var(--ink);
 }
 
+.reading-prose :where(mark) {
+	padding: 0.04em 0.16em 0.02em;
+	border-radius: 1px;
+	background: color-mix(in srgb, var(--ember) 19%, transparent);
+	color: var(--ink);
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
+}
+
+.reading-prose :where(mark code) {
+	padding: 0;
+	background: transparent;
+}
+
 .reading-prose :where(a) {
 	font-weight: inherit;
 	color: var(--ember);

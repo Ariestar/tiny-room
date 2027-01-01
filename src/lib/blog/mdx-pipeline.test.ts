@@ -1,6 +1,7 @@
 import { compile } from "@mdx-js/mdx";
 import remarkMath from "remark-math";
 import { describe, expect, it } from "vitest";
+import { remarkHighlight } from "./remark-highlight";
 import { remarkMathJax } from "./remark-mathjax";
 import { remarkRichBlocks } from "./remark-rich-blocks";
 import { buildSandboxDocument, SANDBOX_HEIGHT_MESSAGE, SANDBOX_THEME_LIGHT } from "./sandbox";
@@ -11,7 +12,7 @@ async function compileNote(source: string) {
 			{ value: source, path: "note.mdx" },
 			{
 				outputFormat: "function-body",
-				remarkPlugins: [remarkMath, remarkMathJax, remarkRichBlocks],
+				remarkPlugins: [remarkMath, remarkHighlight, remarkMathJax, remarkRichBlocks],
 			},
 		),
 	);
@@ -48,6 +49,21 @@ describe("MDX note pipeline", () => {
 		);
 		expect(code).not.toContain("MathSvg");
 		expect(code).toContain("language-latex");
+	});
+
+	it("turns Obsidian ==highlight== into mark, including inline code and math", async () => {
+		const code = await compileNote("A ==plain== and ==`git add -A`== and ==含 $x^2$ 的高亮==.\n");
+		expect(code).toContain('mark: "mark"');
+		expect(code).toContain('children: "plain"');
+		expect(code).toContain('children: "git add -A"');
+		expect(code).toContain("MathSvg");
+		expect(code).not.toContain("==plain==");
+	});
+
+	it("leaves unmatched == markers literal and ignores code fences", async () => {
+		const code = await compileNote("A == b, still literal.\n\n```txt\na == b\n```\n");
+		expect(code).toContain("== b, still literal.");
+		expect(code).toContain("a == b");
 	});
 });
 

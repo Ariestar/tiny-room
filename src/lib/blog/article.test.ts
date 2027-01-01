@@ -31,4 +31,10 @@ describe("flattenToc", () => {
 			]),
 		).toEqual([]);
 	});
+
+	it("strips Obsidian highlight markers from toc labels", () => {
+		expect(flattenToc([{ title: "==重点== 与 `code`", url: "#重点-与-code", items: [] }])).toEqual([
+			{ id: "重点-与-code", text: "重点 与 `code`", level: 2 },
+		]);
+	});
 });

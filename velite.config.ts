@@ -1,6 +1,7 @@
 import rehypeSlug from "rehype-slug";
 import remarkMath from "remark-math";
 import { defineConfig, s } from "velite";
+import { remarkHighlight } from "./src/lib/blog/remark-highlight";
 import { remarkMathJax } from "./src/lib/blog/remark-mathjax";
 import { remarkRichBlocks } from "./src/lib/blog/remark-rich-blocks";
 
@@ -34,7 +35,7 @@ export default defineConfig({
 					metadata: s.metadata(),
 					toc: s.toc(),
 					content: s.mdx({
-						remarkPlugins: [remarkMath, remarkMathJax, remarkRichBlocks],
+						remarkPlugins: [remarkMath, remarkHighlight, remarkMathJax, remarkRichBlocks],
 						rehypePlugins: [rehypeSlug],
 					}),
 				})

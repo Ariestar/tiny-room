@@ -13,7 +13,7 @@ export interface VeliteTocEntry {
 function walk(entries: VeliteTocEntry[], depth: number, out: TocItem[]) {
 	for (const entry of entries) {
 		const id = entry.url.replace(/^#/, "");
-		const text = entry.title.trim();
+		const text = entry.title.replace(/==([^=\n]+?)==/g, "$1").trim();
 		if (id && text && (depth === 1 || depth === 2)) {
 			out.push({ id, text, level: depth === 1 ? 2 : 3 });
 		}

@@ -32,7 +32,8 @@
 - 左侧目录固定 184px，链接 13px，窄于 1080px 收起；无目录时版心居中。
 - 代码块、表格、独立图片、公式、Mermaid、Sandbox 与 CanvasStage 在宽屏扩展至 760px，左右各破栏 60px；窄屏保持 100% 宽并自行横向滚动。
 - 表格只有横向分隔线、表头浅底、左对齐；代码块深蓝底等宽；引用只保留左侧细线；Markdown 分隔线从渲染结果移除，用间距分组。
-- 文章内容改为走 MDX（Velite `s.mdx()`）：普通笔记 `.md` 保持纯 Markdown，需要嵌 React 组件/原生 SVG 的交互文章用 `.mdx`。编译产物是 function-body JS，浏览器端用共享的 `mdxComponents` 注册表执行，不携带 MDX 编译器。
+- 文章内容统一走 MDX（Velite `s.mdx()`），现有已发布文章全部迁移为 `.mdx`；编译产物是 function-body JS，浏览器端用共享的 `mdxComponents` 注册表执行，不携带 MDX 编译器。
+- 支持 Obsidian `==高亮==`：构建期 remark 插件转成原生 `<mark>`，可包住行内代码、公式、强调与链接，不误伤代码块/数学节点；样式取 `--ember` 混合底色，随明暗主题变化。
 - 文章内容中的一级标题降为二级（其余顺延），`rehype-slug` 生成稳定 id，Velite `toc` 生成目录；页面只保留一个真正的 h1，目录收录二、三级标题。
 - 数学公式用 MathJax 4 在 Velite 构建期转 SVG（支持 AMS、`mathtools`、`mhchem`、`physics` 等包）；Mermaid 语法用 Pele 在构建期同步转 SVG 并通过 CSS 变量继承明暗主题；任意 HTML/SVG/JS 放 `Sandbox` iframe（无 same-origin，postMessage 自动高度）；`CanvasStage` 在支持 HTML-in-Canvas 的浏览器用 `drawElementImage()` 绘制，其余回退 DOM；原生 React SVG 组件通过 `mdxComponents` 注册。详见 `docs/mdx.md`。
 - 外链自动补全 `target="_blank"` 和 `rel="noopener noreferrer"`；表格由键盘可聚焦区域包裹。
