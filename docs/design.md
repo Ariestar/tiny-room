@@ -23,16 +23,18 @@
 - 同一时间最多出现 2 只船：可见窗口为游标前后 `d ∈ [-0.8, 1.2)` 的两篇文章，相邻文章交替使用敞篷船与小艇（`i % 2 === 1` 为小艇），因此同屏两条船永不重复。两篇文章对应深度 `t = 0.54 + 0.3d`：选中文章在中景，下一站位于左下前景，旧船退到右上远处。窗口两端各做 0.16 的透明度淡入淡出，滚动推进游标时船保持正立从前景驶向右上远处，缩小并消失，新船在左下前景淡入。
 - 船的大小按原图两条船的透视关系统一计算：`width = 0.467 × (v − 0.396) × 画面宽度`，其中 `v` 为所在水道的归一化纵向深度；远处约百像素宽，中景约两百像素，近景约三百像素，并随页面缩放同步放大。
 - 所有船保持原图方向正立绘制，不做水平翻转或旋转；保留船尾水痕、水面暗影、年份色反光和选中光晕。
-## 书室：中文排版
+## 书室：互动文章与扩展格式
 
 以 [cuvii《字体排版》](https://cuvii.dev/notes/zh/typography/) 的实测尺度为准：
 
 - 正文与标题统一为 Inter + 系统中文字体；正文 16px / 28px / 400，版心宽 640px。
 - 页面标题 32px、600、行高约 1.15；正文里的小标题 20px / 28px、600、上方 64px 下方 12px；三级标题 18px / 28px，上方 40px。
 - 左侧目录固定 184px，链接 13px，窄于 1080px 收起；无目录时版心居中。
-- 代码块、表格与独立图片在宽屏扩展至 760px，左右各破栏 60px；窄屏保持 100% 宽并自行横向滚动。
+- 代码块、表格、独立图片、公式、Mermaid、Sandbox 与 CanvasStage 在宽屏扩展至 760px，左右各破栏 60px；窄屏保持 100% 宽并自行横向滚动。
 - 表格只有横向分隔线、表头浅底、左对齐；代码块深蓝底等宽；引用只保留左侧细线；Markdown 分隔线从渲染结果移除，用间距分组。
-- 文章内容中的一级标题降为二级（其余顺延），页面只保留一个真正的 h1，目录收录二、三级标题，重复生成时保留原有 id。
+- 文章内容改为走 MDX（Velite `s.mdx()`）：普通笔记 `.md` 保持纯 Markdown，需要嵌 React 组件/原生 SVG 的交互文章用 `.mdx`。编译产物是 function-body JS，浏览器端用共享的 `mdxComponents` 注册表执行，不携带 MDX 编译器。
+- 文章内容中的一级标题降为二级（其余顺延），`rehype-slug` 生成稳定 id，Velite `toc` 生成目录；页面只保留一个真正的 h1，目录收录二、三级标题。
+- 数学公式用 MathJax 4 在 Velite 构建期转 SVG（支持 AMS、`mathtools`、`mhchem`、`physics` 等包）；Mermaid 语法用 Pele 在构建期同步转 SVG 并通过 CSS 变量继承明暗主题；任意 HTML/SVG/JS 放 `Sandbox` iframe（无 same-origin，postMessage 自动高度）；`CanvasStage` 在支持 HTML-in-Canvas 的浏览器用 `drawElementImage()` 绘制，其余回退 DOM；原生 React SVG 组件通过 `mdxComponents` 注册。详见 `docs/mdx.md`。
 - 外链自动补全 `target="_blank"` 和 `rel="noopener noreferrer"`；表格由键盘可聚焦区域包裹。
 - 页尾去掉分割线，以留白收束，再露出像素河岸。
 
@@ -52,4 +54,4 @@
 
 ## 维护
 
-共享导航见 `src/components/ui/site-nav.tsx`，首页小船见 `src/components/home/riverbank.tsx`，笔记河渲染见 `src/components/river/river-scroll.tsx` 与 `photo-scene.ts`，底图见 `public/images/river-source.jpg`，书室样式见 `src/styles/reading.css`，河面界面见 `src/styles/river.css`。替换底图时需同步校准 `RIVER_PATH` 上的 28 个灯标与调色板。
+共享导航见 `src/components/ui/site-nav.tsx`，首页小船见 `src/components/home/riverbank.tsx`，笔记河渲染见 `src/components/river/river-scroll.tsx` 与 `photo-scene.ts`，底图见 `public/images/river-source.jpg`，书室样式见 `src/styles/reading.css`，河面界面见 `src/styles/river.css`。文章 MDX 管线见 `velite.config.ts` 与 `src/lib/blog/remark-mathjax.ts`、`remark-rich-blocks.ts`、`sandbox.ts`，交互组件见 `src/components/blog/`，格式说明见 `docs/mdx.md`。替换底图时需同步校准 `RIVER_PATH` 上的 28 个灯标与调色板。

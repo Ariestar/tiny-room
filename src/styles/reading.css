@@ -440,8 +440,306 @@
 	margin-top: 16px;
 }
 
+/* Rich formats: MathJax SVG, Mermaid, Sandbox, HTML-in-Canvas */
+.reading-prose .reading-math-inline {
+	display: inline;
+}
+
+.reading-prose mjx-container {
+	display: inline-block;
+	margin: 0;
+	line-height: 0;
+}
+
+.reading-prose mjx-container > svg {
+	display: inline;
+	max-width: 100%;
+	height: auto;
+}
+
+.reading-prose .reading-math-block {
+	display: block;
+	max-width: 100%;
+	margin: 28px 0;
+	overflow-x: auto;
+	overflow-y: hidden;
+	text-align: center;
+	overscroll-behavior-inline: contain;
+}
+
+.reading-prose .reading-math-block mjx-container {
+	display: inline-block;
+	max-width: none;
+}
+
+.reading-prose .reading-math-block mjx-container > svg {
+	max-width: none;
+}
+
+.reading-prose .reading-math-fallback {
+	margin: 28px 0;
+	text-align: left;
+}
+
+.reading-prose .reading-math-fallback-inline {
+	border-bottom: 1px dashed var(--ink-3);
+	background: transparent;
+}
+
+.reading-prose .reading-figure {
+	margin: 36px 0 40px;
+	padding-top: 12px;
+	border-top: 1px solid var(--hairline-2);
+	border-bottom: 1px solid var(--hairline);
+}
+
+.reading-figure-bar {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 28px;
+	margin-bottom: 10px;
+	font-family: var(--font-mono), ui-monospace, monospace;
+	font-size: 11px;
+	line-height: 1;
+	letter-spacing: 0.08em;
+	color: var(--ink-3);
+}
+
+.reading-figure-kind {
+	flex: none;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.12em;
+	color: var(--ink-2);
+}
+
+.reading-figure-title {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-family: var(--font-sans), "PingFang SC", "Microsoft YaHei", sans-serif;
+	font-size: 12.5px;
+	line-height: 1.4;
+	letter-spacing: 0;
+	color: var(--ink-2);
+}
+
+.reading-figure-renderer {
+	flex: none;
+	margin-left: auto;
+	padding: 3px 6px;
+	border: 1px solid var(--hairline);
+	font-size: 10px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--ink-3);
+}
+
+.reading-figure-tools {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	margin-left: auto;
+}
+
+.reading-figure-tools button {
+	min-width: 30px;
+	height: 28px;
+	padding: 0 8px;
+	border: 1px solid transparent;
+	border-radius: 2px;
+	background: transparent;
+	font-family: var(--font-mono), ui-monospace, monospace;
+	font-size: 11.5px;
+	line-height: 1;
+	color: var(--ink-2);
+	cursor: pointer;
+	transition:
+		background 0.16s ease,
+		border-color 0.16s ease,
+		color 0.16s ease;
+}
+
+.reading-figure-tools button:hover:not(:disabled) {
+	border-color: var(--hairline-2);
+	background: color-mix(in srgb, var(--ink) 5%, transparent);
+	color: var(--ink);
+}
+
+.reading-figure-tools button:focus-visible {
+	outline: 2px solid var(--blue);
+	outline-offset: 2px;
+}
+
+.reading-figure-tools button:disabled {
+	opacity: 0.35;
+	cursor: default;
+}
+
+.reading-prose .reading-figure figcaption {
+	margin-top: 12px;
+	padding-bottom: 4px;
+	font-family: var(--font-mono), ui-monospace, monospace;
+	font-size: 11.5px;
+	line-height: 1.65;
+	letter-spacing: 0.02em;
+	color: var(--ink-3);
+	text-align: center;
+}
+
+.reading-diagram-viewport {
+	max-height: 620px;
+	padding: 10px 0 4px;
+	overflow: auto;
+	overscroll-behavior: contain;
+	-webkit-overflow-scrolling: touch;
+}
+
+.reading-diagram-canvas {
+	--pele-bg: transparent;
+	--pele-fg: var(--ink);
+	--pele-muted: var(--ink-3);
+	--pele-line: var(--ink-2);
+	--pele-surface: var(--panel);
+	--pele-surface-alt: var(--page);
+	--pele-border: var(--hairline-2);
+	--pele-accent: var(--ember);
+	--pele-font: var(--font-sans), "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+	--pele-radius: 3px;
+	margin: 0 auto;
+	transition: width 0.18s var(--ease-ui);
+}
+
+.reading-diagram-canvas > svg {
+	display: block;
+	width: 100%;
+	max-width: none;
+	height: auto;
+	margin: 0 auto;
+	font-family: var(--font-sans), "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+.reading-prose .reading-figure-placeholder {
+	opacity: 0.5;
+}
+
+.reading-prose .reading-figure-fallback {
+	margin: 8px 0;
+}
+
+.reading-figure-error {
+	margin: 8px 0 0;
+	font-family: var(--font-mono), ui-monospace, monospace;
+	font-size: 11.5px;
+	line-height: 1.6;
+	color: var(--rose);
+}
+
+.reading-sandbox iframe {
+	display: block;
+	width: 100%;
+	min-height: 120px;
+	border: 1px solid var(--hairline);
+	border-radius: 2px;
+	background: color-mix(in srgb, var(--ink) 2%, transparent);
+}
+
+.reading-canvas-stage-canvas,
+.reading-canvas-stage-dom {
+	display: block;
+	width: 100%;
+	min-height: var(--canvas-stage-height, 280px);
+	border: 1px solid var(--hairline);
+	border-radius: 2px;
+	background: color-mix(in srgb, var(--ink) 2%, transparent);
+}
+
+.reading-canvas-stage-canvas {
+	height: var(--canvas-stage-height, 280px);
+}
+
+.reading-canvas-stage-content {
+	padding: 18px 20px;
+	font-family: var(--font-sans), "PingFang SC", "Microsoft YaHei", sans-serif;
+	font-size: 14px;
+	line-height: 1.65;
+	color: var(--ink);
+}
+
+.reading-canvas-stage-canvas .reading-canvas-stage-content {
+	overflow: hidden;
+}
+
+/* Bespoke React SVG widget example (src/components/blog/widgets.tsx) */
+.blog-widget {
+	width: 100%;
+	max-width: 560px;
+	margin: 0 auto;
+	color: var(--ink);
+}
+
+.blog-widget > svg {
+	display: block;
+	width: 100%;
+	max-width: 520px;
+	height: auto;
+	margin: 0 auto;
+	color: var(--ink-2);
+	overflow: visible;
+}
+
+.blog-widget-controls {
+	display: grid;
+	gap: 6px;
+	max-width: 440px;
+	margin: 12px auto 0;
+}
+
+.blog-widget-controls label {
+	display: grid;
+	grid-template-columns: 48px minmax(0, 1fr) 48px;
+	align-items: center;
+	gap: 12px;
+	min-height: 32px;
+	font-family: var(--font-mono), ui-monospace, monospace;
+	font-size: 11.5px;
+	line-height: 1.4;
+	color: var(--ink-2);
+}
+
+.blog-widget-controls input[type="range"] {
+	width: 100%;
+	accent-color: var(--ember);
+}
+
+.blog-widget-controls output {
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+	color: var(--ink);
+}
+
+.blog-widget-controls .blog-widget-check {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.blog-widget-controls input[type="checkbox"] {
+	accent-color: var(--ember);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.reading-diagram-canvas {
+		transition: none;
+	}
+}
+
 @media (min-width: 900px) {
-	.post-shell .reading-prose :where(pre, .reading-table, figure, p:has(> img:only-child)) {
+	.post-shell
+		.reading-prose
+		:where(pre, .reading-table, figure, p:has(> img:only-child), .reading-math-block) {
 		width: 760px;
 		max-width: 760px;
 		margin-right: -60px;

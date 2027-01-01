@@ -1,0 +1,92 @@
+---
+title: 扩展格式预览
+tags:
+  - 测试
+status: draft
+created: 2026-12-31 12:00:00
+description: 临时预览 MDX 交互格式。
+---
+
+# 数学与公式
+
+行内公式 $E = mc^2$，矩阵 $A \in \mathbb{R}^{m \times n}$，以及化学式 $\ce{2H2 + O2 -> 2H2O}$。
+
+$$
+\begin{align}
+\nabla \cdot \mathbf{E} &= \frac{\rho}{\varepsilon_0} \\
+\nabla \times \mathbf{B} - \frac{1}{c^2}\frac{\partial \mathbf{E}}{\partial t} &= \mu_0 \mathbf{J}
+\end{align}
+$$
+
+```latex
+\begin{pmatrix}
+a & b \\
+c & d
+\end{pmatrix}^{-1}
+=
+\frac{1}{ad-bc}
+\begin{pmatrix}
+d & -b \\
+-c & a
+\end{pmatrix}
+```
+
+# 流程图
+
+```mermaid caption="渲染管线：Markdown 源到交互组件"
+flowchart LR
+  MD["MDX 源文件"] --> V["Velite 编译"]
+  V --> MJ["MathJax SVG (构建期)"]
+  V --> MER["Mermaid → Pele SVG (构建期)"]
+  V --> SB["Sandbox iframe"]
+  V --> CS["HTML-in-Canvas"]
+  MJ --> P["阅读页"]
+  MER --> P
+  SB --> P
+  CS --> P
+```
+
+# 沙箱交互
+
+```sandbox title="SVG 滑块" caption="iframe sandbox 内的独立 SVG 与脚本"
+<svg id="demo" viewBox="0 0 360 180" width="100%" height="180" role="img" aria-label="可调波形">
+  <rect x="0" y="0" width="360" height="180" fill="none"/>
+  <path id="wave" fill="none" stroke="#146286" stroke-width="2.5" d=""/>
+  <line x1="0" y1="90" x2="360" y2="90" stroke="#607485" stroke-opacity=".35"/>
+</svg>
+<div style="display:flex;gap:12px;align-items:center;font:12px 'JetBrains Mono',monospace">
+  <label>振幅 <input id="amp" type="range" min="8" max="70" value="42"></label>
+  <label>频率 <input id="freq" type="range" min="1" max="8" value="3"></label>
+  <output id="out"></output>
+</div>
+<script>
+  const wave = document.getElementById("wave");
+  const amp = document.getElementById("amp");
+  const freq = document.getElementById("freq");
+  const out = document.getElementById("out");
+  function draw() {
+    const a = Number(amp.value);
+    const f = Number(freq.value);
+    let d = "";
+    for (let i = 0; i <= 360; i += 4) {
+      const y = 90 - Math.sin((i / 360) * Math.PI * 2 * f) * a;
+      d += (i === 0 ? "M" : "L") + i + " " + y.toFixed(2);
+    }
+    wave.setAttribute("d", d);
+    out.textContent = a + " / " + f;
+  }
+  amp.addEventListener("input", draw);
+  freq.addEventListener("input", draw);
+  draw();
+</script>
+```
+
+# 原生 React SVG
+
+<VectorLab />
+
+# HTML-in-Canvas
+
+<CanvasStage title="VectorLab in canvas" caption="支持 HTML-in-Canvas 时由 canvas 绘制，其余浏览器回退为 DOM。" height={560}>
+  <VectorLab />
+</CanvasStage>

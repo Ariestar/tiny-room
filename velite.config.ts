@@ -1,4 +1,8 @@
+import rehypeSlug from "rehype-slug";
+import remarkMath from "remark-math";
 import { defineConfig, s } from "velite";
+import { remarkMathJax } from "./src/lib/blog/remark-mathjax";
+import { remarkRichBlocks } from "./src/lib/blog/remark-rich-blocks";
 
 function slugify(name: string): string {
 	return name.toLowerCase().replace(/\s+/g, "-");
@@ -15,7 +19,7 @@ export default defineConfig({
 	collections: {
 		posts: {
 			name: "Post",
-			pattern: "posts/**/*.md",
+			pattern: "posts/**/*.{md,mdx}",
 			schema: s
 				.object({
 					title: s.string().optional(),
@@ -28,10 +32,18 @@ export default defineConfig({
 					description: s.string().optional(),
 					cover: s.string().optional(),
 					metadata: s.metadata(),
-					content: s.markdown(),
+					toc: s.toc(),
+					content: s.mdx({
+						remarkPlugins: [remarkMath, remarkMathJax, remarkRichBlocks],
+						rehypePlugins: [rehypeSlug],
+					}),
 				})
 				.transform((data, { meta }) => {
-					const filename = meta.path.replace(/\\/g, "/").replace(/\.md$/, "").split("/").pop();
+					const filename = meta.path
+						.replace(/\\/g, "/")
+						.replace(/\.mdx?$/, "")
+						.split("/")
+						.pop();
 					if (!filename) throw new Error(`Could not derive filename from ${meta.path}`);
 					const slug = slugify(filename);
 					return {

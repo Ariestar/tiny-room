@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { flattenToc } from "@/lib/blog/article";
 import { decodeSlug, getPostBySlug, getPublishedPosts } from "@/lib/content";
 import { PostView } from "./post-view";
 
@@ -27,6 +28,8 @@ export default async function PostPage({ params }: Props) {
 			post={{
 				title: post.title,
 				content: post.content,
+				toc: flattenToc(post.toc),
+				readingTime: post.metadata?.readingTime,
 				created: post.created,
 				modified: post.modified,
 				tags: post.tags,

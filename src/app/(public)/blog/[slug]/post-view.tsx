@@ -1,20 +1,21 @@
-/* biome-ignore-all lint/security/noDangerouslySetInnerHtml: Velite generates post HTML at build time. */
-
 "use client";
 
 import { ArrowLeft, ArrowUp } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type MouseEvent, useCallback, useEffect, useRef, useState } from "react";
+import { MdxContent } from "@/components/blog/mdx-content";
 import { useHotkeysOptional } from "@/components/hotkeys/hotkey-provider";
 import { SiteNav } from "@/components/ui/site-nav";
-import { estimateReadingMinutes, prepareArticle } from "@/lib/blog/article";
+import type { TocItem } from "@/lib/blog/article";
 import { formatDate } from "@/lib/utils/format";
 
 interface Props {
 	post: {
 		title: string;
 		content: string;
+		toc: TocItem[];
+		readingTime?: number;
 		created?: string;
 		modified?: string;
 		tags: string[];
@@ -30,8 +31,8 @@ export function PostView({ post }: Props) {
 	const [pct, setPct] = useState(0);
 	const [activeId, setActiveId] = useState("");
 	const pctRef = useRef(-1);
-	const minutes = useMemo(() => estimateReadingMinutes(post.content), [post.content]);
-	const { html, toc } = useMemo(() => prepareArticle(post.content), [post.content]);
+	const minutes = Math.max(1, post.readingTime ?? 1);
+	const { toc } = post;
 	const hasToc = toc.length >= 2;
 
 	useEffect(() => {
@@ -151,10 +152,9 @@ export function PostView({ post }: Props) {
 						)}
 					</header>
 
-					<div
-						className="reading-prose prose relative max-w-none"
-						dangerouslySetInnerHTML={{ __html: html }}
-					/>
+					<div className="reading-prose prose relative max-w-none">
+						<MdxContent code={post.content} />
+					</div>
 
 					<footer className="post-footer">
 						{post.modified && (
