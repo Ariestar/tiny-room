@@ -1,9 +1,9 @@
 import { halfWidthAt } from "@/lib/river/fit";
-import { adaptTheme, FALLBACK, rgba, type Theme, YEAR_THEME } from "@/lib/river/theme";
+import { adaptTheme, FALLBACK, type RGB, type Theme, YEAR_THEME } from "@/lib/river/theme";
 import { type Centerline, pointAtArc } from "@/lib/river/world";
 
 const MAX_SAMPLES = 360;
-
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 export interface Samples {
 	n: number;
 	sx: Float32Array;
@@ -70,383 +70,402 @@ export interface FrameState {
 	yearThemeAt: (arc: number) => Theme;
 }
 
-function breath(a: number) {
-	return (
-		28 * Math.sin(a * 0.00135) + 12 * Math.sin(a * 0.0029 + 1.1) + 6 * Math.sin(a * 0.006 + 2.2)
-	);
+interface Palette {
+	land: RGB;
+	landDark: RGB;
+	landLight: RGB;
+	treeDark: RGB;
+	treeMid: RGB;
+	treeLight: RGB;
+	trunk: RGB;
+	wDeep: RGB;
+	wMid: RGB;
+	wLit: RGB;
+	wFoam: RGB;
+	outline: RGB;
+	ink: RGB;
 }
 
-function sampleAt(st: FrameState, a: number) {
-	const { cl } = st;
-	if (a >= 0 && a <= cl.total) return pointAtArc(a, cl);
-	// Linear extrapolation using endpoint tangent — keeps the ribbon
-	// flying off-screen instead of stopping mid-frame.
-	const head = pointAtArc(0, cl);
-	const tail = pointAtArc(cl.total, cl);
-	if (a < 0) {
-		return { x: head.x + head.dx * a, y: head.y + head.dy * a, dx: head.dx, dy: head.dy };
-	}
-	const over = a - cl.total;
-	return { x: tail.x + tail.dx * over, y: tail.y + tail.dy * over, dx: tail.dx, dy: tail.dy };
+let layer: HTMLCanvasElement | null = null;
+
+function mix(a: RGB, b: RGB, t: number): RGB {
+	return [
+		Math.round(a[0] + (b[0] - a[0]) * t),
+		Math.round(a[1] + (b[1] - a[1]) * t),
+		Math.round(a[2] + (b[2] - a[2]) * t),
+	];
 }
 
-/** Sample the river around the camera into the frame's buffers. */
-export function sampleRiver(st: FrameState) {
-	const { samples, W, H, z, camArc } = st;
-	const zz = Math.max(0.04, z);
-	const view = (Math.hypot(W, H) * 1.05) / zz;
-	const span = view * 2;
-	const budget = z < 0.35 ? Math.min(MAX_SAMPLES, 220) : MAX_SAMPLES;
-	const step = Math.max(12, span / (budget - 2));
-	let n = 0;
-	for (let a = camArc - view; a <= camArc + view && n < MAX_SAMPLES; a += step) {
-		const p = sampleAt(st, a);
-		samples.sx[n] = p.x;
-		samples.sy[n] = p.y;
-		samples.sdx[n] = p.dx;
-		samples.sdy[n] = p.dy;
-		samples.shw[n] = 150 + breath(a);
-		samples.sarc[n] = a;
-		n++;
-	}
-	samples.n = n;
+function css(c: RGB, a = 1) {
+	return `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 }
 
-function fillRibbon(st: FrameState, pad: number, color: string) {
-	const { ctx, samples: s } = st;
-	if (s.n < 2) return;
-	ctx.beginPath();
-	for (let i = 0; i < s.n; i++) {
-		const nx = -s.sdy[i];
-		const ny = s.sdx[i];
-		const x = s.sx[i] + nx * (s.shw[i] + pad);
-		const y = s.sy[i] + ny * (s.shw[i] + pad);
-		if (i === 0) ctx.moveTo(x, y);
-		else ctx.lineTo(x, y);
-	}
-	for (let i = s.n - 1; i >= 0; i--) {
-		const nx = -s.sdy[i];
-		const ny = s.sdx[i];
-		ctx.lineTo(s.sx[i] - nx * (s.shw[i] + pad), s.sy[i] - ny * (s.shw[i] + pad));
-	}
-	ctx.closePath();
-	ctx.fillStyle = color;
-	ctx.fill();
+function hash(x: number, y: number) {
+	let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263);
+	n = Math.imul(n ^ (n >>> 13), 1274126177);
+	return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
 }
 
-function strokeSideSoft(st: FrameState, sign: number, pad: number, color: string, width: number) {
-	const { ctx, samples: s } = st;
-	if (s.n < 2) return;
-	ctx.beginPath();
-	for (let i = 0; i < s.n; i++) {
-		const nx = -s.sdy[i];
-		const ny = s.sdx[i];
-		const x = s.sx[i] + nx * (s.shw[i] + pad) * sign;
-		const y = s.sy[i] + ny * (s.shw[i] + pad) * sign;
-		if (i === 0) ctx.moveTo(x, y);
-		else ctx.lineTo(x, y);
-	}
-	ctx.strokeStyle = color;
-	ctx.lineWidth = width;
-	ctx.lineJoin = "round";
-	ctx.lineCap = "round";
-	ctx.stroke();
+function bayer(x: number, y: number) {
+	return (BAYER[((x & 3) << 2) | (y & 3)] + 0.5) / 16;
 }
 
-function drawRiver(st: FrameState) {
-	const { ctx, samples: s, blend, dark } = st;
-	if (s.n < 2) return;
-
-	const halo = dark
-		? [
-				[110, 0.035],
-				[58, 0.07],
-				[22, 0.12],
-			]
-		: [
-				[100, 0.04],
-				[52, 0.08],
-				[20, 0.12],
-			];
-	for (const [pad, a] of halo) {
-		fillRibbon(st, pad as number, rgba(blend.glow, a as number));
+function makePalette(dark: boolean, blend: Theme): Palette {
+	if (dark) {
+		return {
+			land: [22, 35, 53],
+			landDark: [19, 31, 48],
+			landLight: [27, 42, 57],
+			treeDark: [11, 24, 38],
+			treeMid: [26, 51, 57],
+			treeLight: mix([55, 89, 84], blend.lit, 0.16),
+			trunk: [37, 29, 33],
+			wDeep: mix([18, 37, 66], blend.deep, 0.22),
+			wMid: mix([39, 82, 107], blend.mid, 0.2),
+			wLit: mix([101, 152, 168], blend.lit, 0.23),
+			wFoam: mix([223, 235, 211], blend.foam, 0.25),
+			outline: mix([8, 16, 31], blend.deep, 0.14),
+			ink: [8, 15, 27],
+		};
 	}
-
-	fillRibbon(st, 8, rgba(blend.mid, dark ? 0.28 : 0.22));
-	fillRibbon(st, 0, rgba(blend.mid, dark ? 0.78 : 0.7));
-
-	// Deep channel
-	ctx.beginPath();
-	for (let i = 0; i < s.n; i++) {
-		const nx = -s.sdy[i];
-		const ny = s.sdx[i];
-		const w = s.shw[i] * 0.62;
-		if (i === 0) ctx.moveTo(s.sx[i] + nx * w, s.sy[i] + ny * w);
-		else ctx.lineTo(s.sx[i] + nx * w, s.sy[i] + ny * w);
-	}
-	for (let i = s.n - 1; i >= 0; i--) {
-		const nx = -s.sdy[i];
-		const ny = s.sdx[i];
-		const w = s.shw[i] * 0.62;
-		ctx.lineTo(s.sx[i] - nx * w, s.sy[i] - ny * w);
-	}
-	ctx.closePath();
-	ctx.fillStyle = rgba(blend.deep, dark ? 0.78 : 0.62);
-	ctx.fill();
-
-	// Moving specular
-	ctx.beginPath();
-	for (let i = 0; i < s.n; i++) {
-		const nx = -s.sdy[i];
-		const ny = s.sdx[i];
-		const wobble = Math.sin(s.sarc[i] * 0.016 - st.time * 1.7) * s.shw[i] * 0.1;
-		const bias = s.shw[i] * 0.08;
-		if (i === 0) ctx.moveTo(s.sx[i] + nx * (wobble + bias), s.sy[i] + ny * (wobble + bias));
-		else ctx.lineTo(s.sx[i] + nx * (wobble + bias), s.sy[i] + ny * (wobble + bias));
-	}
-	ctx.strokeStyle = rgba(blend.foam, dark ? 0.38 : 0.42);
-	ctx.lineWidth = 2.2;
-	ctx.lineCap = "round";
-	ctx.lineJoin = "round";
-	ctx.stroke();
-
-	// Soft bank lips
-	strokeSideSoft(st, 1, 1, rgba(blend.lit, dark ? 0.1 : 0.12), 10);
-	strokeSideSoft(st, -1, 1, rgba(blend.lit, dark ? 0.1 : 0.12), 10);
-
-	// Secondary flow ribbon
-	ctx.beginPath();
-	for (let i = 0; i < s.n; i++) {
-		const nx = -s.sdy[i];
-		const ny = s.sdx[i];
-		const lat = -0.22 + 0.06 * Math.sin(s.sarc[i] * 0.01 - st.time * 1.2);
-		if (i === 0) ctx.moveTo(s.sx[i] + nx * s.shw[i] * lat, s.sy[i] + ny * s.shw[i] * lat);
-		else ctx.lineTo(s.sx[i] + nx * s.shw[i] * lat, s.sy[i] + ny * s.shw[i] * lat);
-	}
-	ctx.strokeStyle = rgba(blend.foam, dark ? 0.1 : 0.12);
-	ctx.lineWidth = 1.2;
-	ctx.setLineDash([4, 10]);
-	ctx.lineDashOffset = st.time * 18;
-	ctx.stroke();
-	ctx.setLineDash([]);
-
-	// Quiet dashed center filament
-	ctx.beginPath();
-	for (let i = 0; i < s.n; i++) {
-		if (i === 0) ctx.moveTo(s.sx[i], s.sy[i]);
-		else ctx.lineTo(s.sx[i], s.sy[i]);
-	}
-	ctx.strokeStyle = rgba(blend.foam, dark ? 0.16 : 0.2);
-	ctx.lineWidth = 1;
-	ctx.setLineDash([10, 14]);
-	ctx.lineDashOffset = -st.time * 28;
-	ctx.stroke();
-	ctx.setLineDash([]);
+	return {
+		land: [204, 221, 196],
+		landDark: [190, 213, 185],
+		landLight: [217, 230, 201],
+		treeDark: [38, 82, 82],
+		treeMid: [71, 131, 102],
+		treeLight: mix([152, 188, 105], blend.lit, 0.17),
+		trunk: [119, 81, 62],
+		wDeep: mix([68, 137, 161], blend.deep, 0.16),
+		wMid: mix([118, 182, 194], blend.mid, 0.14),
+		wLit: mix([186, 228, 220], blend.lit, 0.14),
+		wFoam: [254, 250, 228],
+		outline: mix([47, 96, 110], blend.deep, 0.18),
+		ink: [23, 48, 63],
+	};
 }
 
-function drawBankMarks(st: FrameState) {
-	const { ctx, bankMarks, blend, dark } = st;
-	if (st.z <= 0.35) return;
-	for (const mk of bankMarks) {
-		const p = pointAtArc(mk.arc, st.cl);
-		const hw = halfWidthAt(mk.arc);
-		const nx = -p.dy;
-		const ny = p.dx;
-		const edge = hw + 6 + Math.sin(st.time * 0.6 + mk.phase) * 2;
-		const x0 = p.x + nx * edge * mk.side;
-		const y0 = p.y + ny * edge * mk.side;
-		if (Math.abs(x0 - st.camPt.x) > st.cull || Math.abs(y0 - st.camPt.y) > st.cull) continue;
-		ctx.beginPath();
-		ctx.moveTo(x0, y0);
-		ctx.lineTo(p.x + nx * (edge + mk.len) * mk.side, p.y + ny * (edge + mk.len) * mk.side);
-		ctx.strokeStyle = rgba(blend.foam, dark ? 0.14 : 0.16);
-		ctx.lineWidth = 1;
-		ctx.stroke();
-	}
+function toPixel(st: FrameState, pixel: number, wx: number, wy: number) {
+	return {
+		x: Math.floor(((wx - st.camPt.x) * st.z + st.W / 2) / pixel),
+		y: Math.floor(((wy - st.camPt.y) * st.z + st.H / 2) / pixel),
+	};
 }
 
-function drawYearGates(st: FrameState) {
-	const { ctx, yearPts, dark } = st;
-	for (const ym of yearPts) {
-		const p = pointAtArc(ym.arc, st.cl);
-		if (Math.abs(p.x - st.camPt.x) > st.cull || Math.abs(p.y - st.camPt.y) > st.cull) continue;
-		const hw = halfWidthAt(ym.arc);
-		const nx = -p.dy;
-		const ny = p.dx;
-		const th = adaptTheme(YEAR_THEME[ym.year] ?? FALLBACK, dark);
-		const x1 = p.x + nx * (hw + 18);
-		const y1 = p.y + ny * (hw + 18);
-		const x2 = p.x - nx * (hw + 18);
-		const y2 = p.y - ny * (hw + 18);
-
-		const gate = ctx.createLinearGradient(x1, y1, x2, y2);
-		gate.addColorStop(0, "rgba(0,0,0,0)");
-		gate.addColorStop(0.2, rgba(th.lit, 0.25));
-		gate.addColorStop(0.5, rgba(th.foam, 0.7));
-		gate.addColorStop(0.8, rgba(th.lit, 0.25));
-		gate.addColorStop(1, "rgba(0,0,0,0)");
-		ctx.beginPath();
-		ctx.moveTo(x1, y1);
-		ctx.lineTo(x2, y2);
-		ctx.strokeStyle = gate;
-		ctx.lineWidth = 1.5;
-		ctx.stroke();
-
-		for (const [cx, cy] of [
-			[x1, y1],
-			[x2, y2],
-		] as const) {
-			ctx.save();
-			ctx.translate(cx, cy);
-			ctx.rotate(Math.PI / 4);
-			ctx.fillStyle = rgba(th.foam, 0.75);
-			ctx.fillRect(-2.2, -2.2, 4.4, 4.4);
-			ctx.restore();
+function riverAtX(st: FrameState, wx: number) {
+	const { path, cum, total } = st.cl;
+	let lo = 0;
+	let hi = path.length - 1;
+	if (wx <= path[0].x) {
+		hi = 1;
+	} else if (wx >= path[hi].x) {
+		lo = hi - 1;
+	} else {
+		while (hi - lo > 1) {
+			const mid = (lo + hi) >>> 1;
+			if (path[mid].x <= wx) lo = mid;
+			else hi = mid;
 		}
+	}
+	const a = path[lo];
+	const b = path[hi];
+	const segX = b.x - a.x || 1;
+	const segY = b.y - a.y;
+	const len = Math.hypot(segX, segY);
+	const t = (wx - a.x) / segX;
+	const arc = Math.max(0, Math.min(total, cum[lo] + t * len));
+	return {
+		arc,
+		y: a.y + segY * t,
+		dx: segX / len,
+		dy: segY / len,
+		hw: halfWidthAt(arc),
+	};
+}
 
-		ctx.save();
-		ctx.translate(p.x + nx * (hw + 58), p.y + ny * (hw + 58));
-		ctx.rotate(Math.atan2(p.dy, p.dx));
-		const ts = 1 / st.z;
-		ctx.scale(ts, ts);
-		ctx.font = "600 15px ui-monospace, SFMono-Regular, Menlo, monospace";
-		ctx.fillStyle = rgba(th.lit, dark ? 0.78 : 0.82);
-		ctx.textAlign = "center";
-		ctx.fillText(ym.year, 0, 0);
-		ctx.restore();
+function drawGround(
+	st: FrameState,
+	g: CanvasRenderingContext2D,
+	pal: Palette,
+	pixel: number,
+	gw: number,
+	gh: number,
+) {
+	const ox = Math.floor((st.camPt.x * st.z) / pixel);
+	const oy = Math.floor((st.camPt.y * st.z) / pixel);
+	const bs = 4;
+	const bx0 = Math.floor(ox / bs);
+	const bx1 = Math.floor((ox + gw) / bs);
+	const by0 = Math.floor(oy / bs);
+	const by1 = Math.floor((oy + gh) / bs);
+	g.fillStyle = css(pal.land);
+	g.fillRect(0, 0, gw, gh);
+	for (let by = by0; by <= by1; by++) {
+		for (let bx = bx0; bx <= bx1; bx++) {
+			const h = hash(bx * 7 + 19, by * 11 + 43);
+			if (h > 0.24) continue;
+			g.fillStyle = css(h < 0.16 ? pal.landDark : pal.landLight);
+			const sx = bx * bs - ox;
+			const sy = by * bs - oy;
+			g.fillRect(sx, sy, bs, bs);
+			if (h < 0.028) {
+				g.fillStyle = css(h < 0.018 ? pal.treeLight : pal.landDark);
+				g.fillRect(sx + (bx & 2), sy + (by & 2), 1, 1);
+			}
+		}
 	}
 }
 
-function drawParticles(st: FrameState) {
-	const { ctx, particles, blend, dark } = st;
-	if (st.z <= 0.4) return;
-	for (const pr of particles) {
+function drawTree(
+	st: FrameState,
+	g: CanvasRenderingContext2D,
+	pal: Palette,
+	pixel: number,
+	k: number,
+) {
+	const total = st.cl.total;
+	const spacing = 235;
+	const arc = 85 + k * spacing + (hash(k, 9) - 0.5) * 90;
+	if (arc <= 0 || arc >= total) return;
+	const p = pointAtArc(arc, st.cl);
+	const hw = halfWidthAt(arc);
+	const side = k % 2 === 0 ? -1 : 1;
+	const off = hw + 88 + hash(k, 5) * 75;
+	const wx = p.x + -p.dy * off * side;
+	const wy = p.y + p.dx * off * side;
+	const a = toPixel(st, pixel, wx, wy);
+	const block = Math.max(3, Math.round(((125 + hash(k, 17) * 60) * st.z) / pixel));
+	if (a.x < -block || a.x > st.W / pixel + block || a.y < -block || a.y > st.H / pixel + block)
+		return;
+
+	const trunkH = Math.max(1, Math.round(block * 0.28));
+	const trunkW = Math.max(1, Math.round(block * 0.1));
+	const canopyH = Math.max(2, block - trunkH);
+	const width = Math.max(2, Math.round(block * (0.82 + hash(k, 3) * 0.28)));
+	const top = a.y - block;
+	const pine = k % 3 !== 0;
+
+	g.fillStyle = css(pal.trunk);
+	g.fillRect(a.x - (trunkW >> 1), a.y - trunkH, trunkW, trunkH);
+	for (let row = 0; row < canopyH; row++) {
+		const t = (row + 1) / canopyH;
+		let half: number;
+		if (pine) {
+			half = Math.max(0, Math.round((width / 2) * t ** 0.86));
+			if (row > 1 && row % 3 === 2) half = Math.max(0, half - 1);
+		} else {
+			const u = t * 2 - 1;
+			half = Math.round((width / 2) * Math.sqrt(Math.max(0, 1 - u * u * 0.88)));
+		}
+		if (half < 0) continue;
+		const tone = t < 0.42 ? pal.treeMid : t < 0.74 ? pal.treeMid : pal.treeDark;
+		g.fillStyle = css(tone);
+		g.fillRect(a.x - half, top + row, half * 2 + 1, 1);
+		if (row % 3 === 0 && half > 0) {
+			g.fillStyle = css(pal.treeLight);
+			g.fillRect(a.x - half + 1, top + row, Math.max(1, Math.floor(half * 0.55)), 1);
+		}
+		if (pine && row % 4 === 1 && half > 1) {
+			g.fillStyle = css(pal.treeDark);
+			g.fillRect(a.x - half, top + row, 1, 1);
+			g.fillRect(a.x + half, top + row, 1, 1);
+		}
+	}
+	g.fillStyle = css(pal.landDark);
+	g.fillRect(a.x - Math.max(1, trunkW), a.y, trunkW * 2 + 1, 1);
+}
+
+function drawRiver(
+	st: FrameState,
+	g: CanvasRenderingContext2D,
+	pal: Palette,
+	pixel: number,
+	gw: number,
+	gh: number,
+) {
+	const ox = Math.floor((st.camPt.x * st.z) / pixel);
+	const oy = Math.floor((st.camPt.y * st.z) / pixel);
+	const flow = Math.floor(st.time * (st.dark ? 6 : 5));
+	const bands: RGB[] = [pal.wLit, pal.wMid, pal.wDeep];
+	for (let gx = 0; gx < gw; gx++) {
+		const screenX = (gx + 0.5) * pixel;
+		const wx = st.camPt.x + (screenX - st.W / 2) / st.z;
+		const r = riverAtX(st, wx);
+		const screenY = (r.y - st.camPt.y) * st.z + st.H / 2;
+		const cy = screenY / pixel;
+		const half = Math.max(2, (r.hw / Math.max(0.28, Math.abs(r.dx))) * (st.z / pixel));
+		const top = Math.floor(cy - half);
+		const bottom = Math.ceil(cy + half);
+		const yStart = Math.max(0, top - 1);
+		const yEnd = Math.min(gh - 1, bottom + 1);
+		for (let gy = yStart; gy <= yEnd; gy++) {
+			if (gy < top || gy > bottom) {
+				g.fillStyle = css(pal.outline);
+				g.fillRect(gx, gy, 1, 1);
+				continue;
+			}
+			const d = Math.abs((gy + 0.5 - cy) / half);
+			const wave = Math.sin(r.arc * 0.012 - st.time * 1.6 + (gy - cy) * 0.17);
+			const depth = 1 - d + wave * 0.06;
+			const b = bayer(gx + ox, gy + oy);
+			let color: RGB;
+			if (d > 0.975) {
+				color = half >= 5 ? pal.wFoam : pal.wLit;
+			} else {
+				const idx = Math.max(0, Math.min(2, Math.floor(depth * 2.85 + (b - 0.5) * 0.95)));
+				color = bands[idx];
+			}
+			const fx = gx + ox - flow;
+			const streak = hash(Math.floor(fx / 5) + 73, gy + oy);
+			if (d < 0.88 && streak < 0.125) {
+				color = streak < 0.045 ? pal.wFoam : pal.wLit;
+			} else if (d > 0.9 && hash(Math.floor(fx / 2) + 11, gy + oy) < 0.17) {
+				color = pal.wFoam;
+			}
+			g.fillStyle = css(color);
+			g.fillRect(gx, gy, 1, 1);
+		}
+	}
+}
+
+function drawReeds(st: FrameState, g: CanvasRenderingContext2D, pal: Palette, pixel: number) {
+	for (const mark of st.bankMarks) {
+		const p = pointAtArc(mark.arc, st.cl);
+		const hw = halfWidthAt(mark.arc);
+		const edge = hw + 10 + Math.sin(st.time * 0.5 + mark.phase) * 1.8;
+		const wx = p.x + -p.dy * edge * mark.side;
+		const wy = p.y + p.dx * edge * mark.side;
+		const a = toPixel(st, pixel, wx, wy);
+		if (a.x < -2 || a.y < -4 || a.x > st.W / pixel + 2 || a.y > st.H / pixel + 4) continue;
+		const tall = Math.max(1, Math.round((mark.len * 0.55 * st.z) / pixel));
+		g.fillStyle = css(pal.treeMid);
+		g.fillRect(a.x, a.y - tall, 1, tall);
+		g.fillRect(a.x + 1, a.y - Math.max(1, tall - 1), 1, Math.max(1, tall - 1));
+		g.fillStyle = css(mark.side > 0 ? pal.treeLight : pal.wLit);
+		g.fillRect(a.x, a.y - tall, 1, 1);
+	}
+}
+
+function drawYearSigns(st: FrameState, g: CanvasRenderingContext2D, pal: Palette, pixel: number) {
+	for (const ym of st.yearPts) {
+		const p = pointAtArc(ym.arc, st.cl);
+		const hw = halfWidthAt(ym.arc);
+		const th = adaptTheme(YEAR_THEME[ym.year] ?? FALLBACK, st.dark);
+		const nx = -p.dy;
+		const ny = p.dx;
+		// A pair of pixel lantern posts marks each year crossing; labels stay on the year rail.
+		for (const side of [-1, 1]) {
+			const off = (hw + 19) * side;
+			const a = toPixel(st, pixel, p.x + nx * off, p.y + ny * off);
+			if (a.x < 0 || a.y < 0 || a.x > st.W / pixel || a.y > st.H / pixel) continue;
+			const h = Math.max(3, Math.round((45 * st.z) / pixel));
+			g.fillStyle = css(pal.ink);
+			g.fillRect(a.x, a.y - h, Math.max(1, Math.round(pixel * 0.5)), h);
+			g.fillStyle = css(th.lit);
+			g.fillRect(a.x - 1, a.y - h - 2, 3, 3);
+			g.fillStyle = css(th.foam);
+			g.fillRect(a.x, a.y - h - 1, 1, 1);
+		}
+	}
+}
+
+function drawParticles(st: FrameState, g: CanvasRenderingContext2D, pal: Palette, pixel: number) {
+	for (const pr of st.particles) {
 		pr.arc = (pr.arc + pr.speed * st.dt) % st.cl.total;
 		const p = pointAtArc(pr.arc, st.cl);
 		const hw = halfWidthAt(pr.arc);
-		const lat = Math.sin(st.time * 0.8 + pr.phase) * 0.1 + pr.lat * 0.7;
-		const wx = p.x + -p.dy * hw * lat;
-		const wy = p.y + p.dx * hw * lat;
-		if (Math.abs(wx - st.camPt.x) > st.cull || Math.abs(wy - st.camPt.y) > st.cull) continue;
-		ctx.beginPath();
-		ctx.arc(wx, wy, pr.r, 0, Math.PI * 2);
-		ctx.fillStyle = rgba(blend.lit, pr.a * (dark ? 1 : 0.75));
-		ctx.fill();
+		const lat = Math.sin(st.time * 0.8 + pr.phase) * 0.1 + pr.lat * 0.76;
+		const a = toPixel(st, pixel, p.x + -p.dy * hw * lat, p.y + p.dx * hw * lat);
+		if (a.x < 0 || a.y < 0 || a.x >= st.W / pixel || a.y >= st.H / pixel) continue;
+		const size = Math.max(1, Math.min(2, Math.round(pr.r * st.z + 0.25)));
+		g.fillStyle = css(hash(pr.phase * 100, Math.floor(st.time * 2)) > 0.45 ? pal.wFoam : pal.wLit);
+		g.fillRect(a.x, a.y, size, size);
 	}
 }
 
-function drawNoteDots(st: FrameState) {
-	const { ctx, arcs } = st;
-	if (st.z <= 0.4) {
-		for (let i = 0; i < arcs.length; i++) {
-			const p = pointAtArc(arcs[i], st.cl);
-			if (Math.abs(p.x - st.camPt.x) > st.cull || Math.abs(p.y - st.camPt.y) > st.cull) continue;
-			ctx.save();
-			ctx.translate(p.x, p.y);
-			ctx.rotate(Math.PI / 4);
-			ctx.fillStyle = rgba(st.yearThemeAt(arcs[i]).foam, 0.98);
-			ctx.fillRect(-2.3, -2.3, 4.6, 4.6);
-			ctx.restore();
+function drawNoteDots(st: FrameState, g: CanvasRenderingContext2D, pal: Palette, pixel: number) {
+	const ox = Math.floor((st.camPt.x * st.z) / pixel);
+	const oy = Math.floor((st.camPt.y * st.z) / pixel);
+	for (let i = 0; i < st.arcs.length; i++) {
+		const arc = st.arcs[i];
+		const p = pointAtArc(arc, st.cl);
+		const a = toPixel(st, pixel, p.x, p.y);
+		if (a.x < -8 || a.y < -8 || a.x > st.W / pixel + 8 || a.y > st.H / pixel + 8) continue;
+		const near = Math.abs(arc - st.camArc) < st.cl.total * 0.045;
+		const th = st.yearThemeAt(arc);
+		const ph = hash(i + ox, oy);
+		const pulse = Math.sin(st.time * 2.1 + i * 0.7) > 0.15;
+		const reach = near ? 5 : 3;
+		for (let dy = -reach; dy <= reach; dy++) {
+			for (let dx = -reach; dx <= reach; dx++) {
+				const dist = Math.abs(dx) + Math.abs(dy);
+				if (dist < 2 || dist > reach || Math.abs(dx) > reach - 1) continue;
+				if ((dx + dy + i + ph * 9) % 3 !== 0) continue;
+				g.fillStyle = css(pulse ? th.lit : th.foam);
+				g.fillRect(a.x + dx, a.y + dy, 1, 1);
+			}
 		}
-		return;
-	}
-	for (let i = 0; i < arcs.length; i++) {
-		const p = pointAtArc(arcs[i], st.cl);
-		if (Math.abs(p.x - st.camPt.x) > st.cull || Math.abs(p.y - st.camPt.y) > st.cull) continue;
-		const near = Math.abs(arcs[i] - st.camArc) < st.cl.total * 0.045;
-		const th = st.yearThemeAt(arcs[i]);
-		const pulse = 0.6 + 0.4 * Math.sin(st.time * 2.0 + i * 0.65);
-
-		const rad = near ? 26 : 14;
-		const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad);
-		g.addColorStop(0, rgba(th.foam, (near ? 0.32 : 0.16) * pulse));
-		g.addColorStop(1, "rgba(0,0,0,0)");
-		ctx.fillStyle = g;
-		ctx.beginPath();
-		ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
-		ctx.fill();
-
-		const s = near ? 3.4 : 2.3;
-		ctx.save();
-		ctx.translate(p.x, p.y);
-		ctx.rotate(Math.PI / 4);
-		ctx.fillStyle = rgba(th.foam, 0.98);
-		ctx.fillRect(-s, -s, s * 2, s * 2);
-		ctx.strokeStyle = rgba(th.lit, near ? 0.75 : 0.4);
-		ctx.lineWidth = 1;
-		ctx.strokeRect(-s * 1.7, -s * 1.7, s * 3.4, s * 3.4);
-		ctx.restore();
+		const half = near ? 2 : 1;
+		g.fillStyle = css(pal.ink);
+		g.fillRect(a.x - half - 1, a.y - half - 1, half * 2 + 3, half * 2 + 3);
+		g.fillStyle = css(pulse ? th.lit : th.foam);
+		g.fillRect(a.x - half, a.y - half, half * 2 + 1, half * 2 + 1);
+		g.fillStyle = css(th.foam);
+		g.fillRect(a.x - half + 1, a.y - half + 1, Math.max(1, half), 1);
+		g.fillStyle = css(pal.ink);
+		g.fillRect(a.x, a.y - half - 2, 1, 1);
 	}
 }
 
-function drawIgnite(st: FrameState) {
+function drawIgnite(st: FrameState, g: CanvasRenderingContext2D, pal: Palette, pixel: number) {
 	const ig = st.ignite;
-	const { ctx } = st;
 	if (!ig || st.arcs[ig.index] == null) return;
 	const k = (performance.now() - ig.start) / 700;
 	if (k >= 1) return;
 	const p = pointAtArc(st.arcs[ig.index], st.cl);
 	const th = st.yearThemeAt(st.arcs[ig.index]);
-	const rad = 10 + k * 160;
-	const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad);
-	g.addColorStop(0, rgba(th.foam, 0.8 * (1 - k)));
-	g.addColorStop(0.4, rgba(th.lit, 0.3 * (1 - k)));
-	g.addColorStop(1, "rgba(0,0,0,0)");
-	ctx.fillStyle = g;
-	ctx.beginPath();
-	ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
-	ctx.fill();
+	const center = toPixel(st, pixel, p.x, p.y);
+	const radius = 4 + k * 42;
+	for (let i = 0; i < 24; i++) {
+		const ang = (i / 24) * Math.PI * 2 + k * 0.8;
+		const r = radius * (0.55 + (i % 3) * 0.15);
+		const x = Math.round(center.x + Math.cos(ang) * r);
+		const y = Math.round(center.y + Math.sin(ang) * r);
+		const size = Math.max(1, Math.round((1 - k) * 3 + 1));
+		g.fillStyle = css(k < 0.38 ? th.foam : i % 2 ? th.lit : pal.wFoam);
+		g.fillRect(x, y, size, size);
+	}
 }
 
-/** Paint one full frame: background, river, decorations, notes. */
+/** Paint one full frame in a low-resolution palette buffer, then upscale without smoothing. */
 export function drawFrame(st: FrameState) {
-	const { ctx, W, H, dpr, blend, dark } = st;
+	const { ctx, W, H, dpr, dark, blend } = st;
+	const pixel = Math.max(3, Math.round(Math.min(W, H) / 220));
+	const gw = Math.ceil(W / pixel);
+	const gh = Math.ceil(H / pixel);
+	if (!layer) layer = document.createElement("canvas");
+	if (layer.width !== gw || layer.height !== gh) {
+		layer.width = gw;
+		layer.height = gh;
+	}
+	const g = layer.getContext("2d");
+	if (!g) return;
+	g.imageSmoothingEnabled = false;
+	const pal = makePalette(dark, blend);
+
+	drawGround(st, g, pal, pixel, gw, gh);
+	const treeCount = Math.ceil((st.cl.total - 85) / 235);
+	for (let k = 0; k < treeCount; k++) drawTree(st, g, pal, pixel, k);
+	drawRiver(st, g, pal, pixel, gw, gh);
+	drawReeds(st, g, pal, pixel);
+	drawYearSigns(st, g, pal, pixel);
+	drawParticles(st, g, pal, pixel);
+	drawNoteDots(st, g, pal, pixel);
+	drawIgnite(st, g, pal, pixel);
 
 	ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-	ctx.fillStyle = rgba(blend.void, 1);
+	ctx.imageSmoothingEnabled = false;
+	ctx.fillStyle = css(dark ? pal.ink : pal.land);
 	ctx.fillRect(0, 0, W, H);
-	const wash = ctx.createRadialGradient(
-		W * 0.5,
-		H * 0.52,
-		30,
-		W * 0.5,
-		H * 0.5,
-		Math.max(W, H) * 0.62,
-	);
-	wash.addColorStop(0, rgba(blend.glow, dark ? 0.14 : 0.1));
-	wash.addColorStop(0.55, rgba(blend.deep, dark ? 0.05 : 0.03));
-	wash.addColorStop(1, "rgba(0,0,0,0)");
-	ctx.fillStyle = wash;
-	ctx.fillRect(0, 0, W, H);
-	const rim = ctx.createRadialGradient(
-		W * 0.5,
-		H * 0.5,
-		Math.min(W, H) * 0.2,
-		W * 0.5,
-		H * 0.5,
-		Math.max(W, H) * 0.72,
-	);
-	rim.addColorStop(0, "rgba(0,0,0,0)");
-	rim.addColorStop(1, dark ? "rgba(0,0,0,0.28)" : "rgba(40,24,12,0.08)");
-	ctx.fillStyle = rim;
-	ctx.fillRect(0, 0, W, H);
-
-	// World layer under one camera transform
-	const z = Math.max(0.04, st.z);
-	ctx.setTransform(
-		dpr * z,
-		0,
-		0,
-		dpr * z,
-		dpr * (W / 2 - st.camPt.x * z),
-		dpr * (H / 2 - st.camPt.y * z),
-	);
-
-	sampleRiver(st);
-	drawRiver(st);
-	drawBankMarks(st);
-	drawYearGates(st);
-	drawParticles(st);
-	drawNoteDots(st);
-	drawIgnite(st);
+	ctx.drawImage(layer, 0, 0, gw, gh, 0, 0, gw * pixel, gh * pixel);
 }

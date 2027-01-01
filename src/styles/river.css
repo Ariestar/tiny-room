@@ -1,0 +1,203 @@
+/* Pixel river: crisp palette scene with block-built interface pieces. */
+.river-stage {
+	cursor: grab;
+	background: var(--page);
+}
+
+.river-stage > canvas {
+	image-rendering: pixelated;
+}
+
+.river-stage::after,
+.river-stage .river-vignette,
+.river-stage .river-grain {
+	display: none;
+}
+
+.river-stage .site-chrome[data-room="river"] {
+	background: linear-gradient(
+		color-mix(in srgb, var(--page) 94%, transparent) 0%,
+		color-mix(in srgb, var(--page) 55%, transparent) 62%,
+		transparent 100%
+	);
+	padding-bottom: 18px;
+}
+
+.river-stage .year-rail {
+	gap: 10px;
+	padding: 10px 9px;
+	border: 1px solid var(--hairline-2);
+	background: color-mix(in srgb, var(--page) 88%, transparent);
+	box-shadow: 3px 3px 0 color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+.year-rail-item {
+	font-family: var(--font-mono), ui-monospace, monospace;
+	font-weight: 600;
+	letter-spacing: 0.18em;
+	transition:
+		transform 0.28s steps(4, end),
+		opacity 0.2s ease,
+		color 0.2s ease;
+}
+
+.year-rail-item.year-rail-focus {
+	transform: scale(1.7);
+}
+
+.year-rail-item [data-bar] {
+	height: 4px;
+	border-radius: 0;
+	box-shadow: none;
+}
+
+.river-note-card {
+	border: 1px solid var(--ink);
+	border-left: 4px solid var(--note-accent);
+	border-radius: 0;
+	background: var(--panel);
+	color: var(--ink);
+	padding: 12px 16px;
+	box-shadow: 4px 4px 0 color-mix(in srgb, var(--ink) 24%, transparent);
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
+
+.river-note-meta {
+	gap: 8px;
+	letter-spacing: 0.12em;
+}
+
+.river-note-year {
+	font-weight: 700;
+}
+
+.river-note-slash {
+	display: none;
+}
+
+.river-note-title {
+	margin-top: 7px;
+	font-family: var(--font-serif), "Noto Serif SC", serif;
+	font-size: 17px;
+	font-weight: 600;
+	line-height: 1.4;
+}
+
+.river-note-tags {
+	gap: 4px 10px;
+	margin-top: 9px;
+}
+
+.river-note-tags span {
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	font-size: 12px;
+	color: var(--ink-2);
+}
+
+.river-node-label {
+	padding: 5px 8px;
+	border: 1px solid var(--ink);
+	border-radius: 0;
+	background: var(--panel);
+	color: var(--ink);
+	box-shadow: 3px 3px 0 color-mix(in srgb, var(--ink) 24%, transparent);
+}
+
+.river-node-title {
+	font-family: var(--font-sans), "PingFang SC", "Microsoft YaHei", sans-serif;
+	font-size: 12.5px;
+	font-weight: 600;
+	line-height: 1.4;
+	letter-spacing: 0;
+	color: var(--ink);
+}
+
+.river-timeline-inner {
+	position: relative;
+	max-width: 768px;
+	height: 32px;
+	margin: 0 auto;
+}
+
+.river-timeline-track {
+	position: absolute;
+	top: 50%;
+	right: 0;
+	left: 0;
+	height: 2px;
+	transform: translateY(-50%);
+	background: repeating-linear-gradient(
+		90deg,
+		color-mix(in srgb, var(--ink) 26%, transparent) 0 4px,
+		transparent 4px 8px
+	);
+}
+
+.river-timeline-fill {
+	position: absolute;
+	top: 50%;
+	left: 0;
+	min-width: 4px;
+	height: 2px;
+	transform: translateY(-50%);
+}
+
+.river-year-tick {
+	position: absolute;
+	top: 50%;
+	width: 3px;
+	height: 8px;
+	pointer-events: none;
+	background: color-mix(in srgb, var(--ink) 36%, transparent);
+	transform: translate(-50%, -50%);
+}
+
+.river-year-tick[data-on="true"] {
+	height: 12px;
+	background: var(--tick);
+}
+
+.river-timeline-dot {
+	position: absolute;
+	top: 50%;
+	width: 20px;
+	height: 20px;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	transform: translate(-50%, -50%);
+}
+
+.river-timeline-dot::before {
+	content: "";
+	position: absolute;
+	inset: 7px;
+	background: color-mix(in srgb, var(--ink) 45%, transparent);
+	transition: background-color 0.12s ease;
+}
+
+.river-timeline-dot[data-on="true"]::before {
+	inset: 5px;
+	background: var(--dot);
+	box-shadow:
+		0 0 0 2px var(--page),
+		0 0 0 3px var(--dot);
+}
+
+.river-timeline-dot:hover::before,
+.river-timeline-dot:focus-visible::before {
+	background: var(--dot);
+}
+
+.river-timeline-dot:focus-visible::before {
+	outline: 2px solid var(--ink);
+	outline-offset: 3px;
+}
+
+.river-igniting canvas {
+	transition: filter 0.2s steps(2, end);
+}

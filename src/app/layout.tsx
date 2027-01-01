@@ -4,6 +4,8 @@ import { ThemeProvider } from "next-themes";
 import { LenisProvider } from "@/components/animation/lenis-provider";
 import { HotkeyProvider } from "@/components/hotkeys/hotkey-provider";
 import "@/styles/globals.css";
+import "@/styles/reading.css";
+import "@/styles/river.css";
 
 const sans = Inter({
 	variable: "--font-sans",

@@ -1,0 +1,552 @@
+/* Reading room: one family, a 640px measure, 64 / 12 heading rhythm, 760px figure break-out. */
+.reading-room {
+	background: var(--page);
+	color: var(--ink);
+}
+
+.post-progress {
+	height: 2px;
+}
+
+.post-progress-fill {
+	background: var(--ember);
+}
+
+.post-shell {
+	display: flex;
+	align-items: flex-start;
+	justify-content: center;
+	gap: 56px;
+	width: 100%;
+	max-width: 1096px;
+	margin: 0 auto;
+	padding: 132px 28px 120px;
+}
+
+.post-shell:not(.has-toc) {
+	max-width: 820px;
+}
+
+.post-paper {
+	position: relative;
+	width: 100%;
+	min-width: 0;
+	max-width: 760px;
+	padding: 0 60px;
+}
+
+.post-toc {
+	position: sticky;
+	top: 116px;
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: 10px;
+	width: 184px;
+	max-height: calc(100dvh - 148px);
+	padding-top: 4px;
+	overflow: auto;
+	scrollbar-width: thin;
+}
+
+.post-toc-k {
+	margin-bottom: 2px;
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 20px;
+	color: var(--ink);
+}
+
+.post-toc nav {
+	display: flex;
+	flex-direction: column;
+}
+
+.post-toc-link {
+	display: block;
+	padding: 5px 0 5px 12px;
+	border-left: 2px solid transparent;
+	font-size: 13px;
+	line-height: 1.55;
+	color: var(--ink-2);
+	text-decoration: none;
+	transition:
+		color 0.16s ease,
+		border-color 0.16s ease;
+}
+
+.post-toc-link.is-sub {
+	padding-left: 22px;
+	font-size: 12.5px;
+}
+
+.post-toc-link:hover {
+	color: var(--ink);
+}
+
+.post-toc-link.is-on {
+	border-left-color: var(--ember);
+	color: var(--ember);
+	font-weight: 600;
+}
+
+.post-toc-foot {
+	display: flex;
+	gap: 6px;
+	padding-top: 8px;
+	font-size: 12px;
+	line-height: 18px;
+	color: var(--ink-3);
+	font-variant-numeric: tabular-nums;
+}
+
+.post-header {
+	margin-bottom: 40px;
+}
+
+.post-meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 16px;
+	font-size: 13px;
+	line-height: 20px;
+	color: var(--ink-3);
+	font-variant-numeric: tabular-nums;
+}
+
+.post-title {
+	margin: 14px 0 0;
+	font-family: var(--font-sans), "PingFang SC", "Microsoft YaHei", sans-serif;
+	font-size: clamp(1.75rem, 3.2vw, 2rem);
+	font-weight: 600;
+	line-height: 1.15;
+	letter-spacing: -0.02em;
+	color: var(--ink);
+	text-wrap: balance;
+}
+
+.post-desc {
+	margin: 16px 0 0;
+	font-size: 1rem;
+	line-height: 1.75;
+	color: var(--ink-2);
+}
+
+.post-tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 12px;
+	margin-top: 16px;
+	font-size: 13px;
+	line-height: 20px;
+	color: var(--ink-3);
+}
+
+.reading-prose {
+	--tw-prose-body: var(--ink);
+	--tw-prose-headings: var(--ink);
+	--tw-prose-lead: var(--ink-2);
+	--tw-prose-links: var(--ember);
+	--tw-prose-bold: var(--ink);
+	--tw-prose-counters: var(--ink-3);
+	--tw-prose-bullets: var(--ink-3);
+	--tw-prose-hr: transparent;
+	--tw-prose-quotes: var(--ink-2);
+	--tw-prose-quote-borders: var(--ember);
+	--tw-prose-captions: var(--ink-3);
+	--tw-prose-code: var(--ink);
+	--tw-prose-pre-code: #e7eef5;
+	--tw-prose-pre-bg: #142437;
+	--tw-prose-th-borders: var(--hairline-2);
+	--tw-prose-td-borders: var(--hairline);
+	font-family: var(--font-sans), "PingFang SC", "Microsoft YaHei", sans-serif;
+	font-size: 1rem;
+	font-weight: 400;
+	line-height: 1.75;
+	letter-spacing: 0.003em;
+	color: var(--ink);
+	overflow-wrap: break-word;
+	word-break: normal;
+	line-break: strict;
+}
+
+.reading-prose > :where(:first-child) {
+	margin-top: 0;
+}
+
+.reading-prose :where(p) {
+	margin: 0 0 20px;
+	text-align: left;
+}
+
+.reading-prose :where(p):last-child {
+	margin-bottom: 0;
+}
+
+.reading-prose :where(h1, h2) {
+	margin: 64px 0 12px;
+	font-family: var(--font-sans), "PingFang SC", "Microsoft YaHei", sans-serif;
+	font-size: 1.25rem;
+	font-weight: 600;
+	line-height: 1.4;
+	letter-spacing: -0.012em;
+	color: var(--ink);
+	text-wrap: balance;
+	scroll-margin-top: 112px;
+}
+
+.reading-prose :where(h3) {
+	margin: 40px 0 10px;
+	font-family: var(--font-sans), "PingFang SC", "Microsoft YaHei", sans-serif;
+	font-size: 1.125rem;
+	font-weight: 600;
+	line-height: 1.55;
+	letter-spacing: -0.008em;
+	color: var(--ink);
+	text-wrap: balance;
+	scroll-margin-top: 112px;
+}
+
+.reading-prose :where(h4) {
+	margin: 28px 0 6px;
+	font-family: var(--font-sans), "PingFang SC", "Microsoft YaHei", sans-serif;
+	font-size: 1rem;
+	font-weight: 600;
+	line-height: 1.75;
+	color: var(--ink);
+	scroll-margin-top: 112px;
+}
+
+.reading-prose :where(h5, h6) {
+	margin: 24px 0 6px;
+	font-size: 0.9375rem;
+	font-weight: 600;
+	line-height: 1.6;
+	color: var(--ink);
+}
+
+.reading-prose :where(h1, h2, h3, h4, h5, h6) + :where(p, ul, ol) {
+	margin-top: 0;
+}
+
+.reading-prose :where(h2, h3, h4) + :where(h2, h3, h4) {
+	margin-top: 32px;
+}
+
+.reading-prose :where(strong) {
+	font-weight: 600;
+	color: var(--ink);
+}
+
+.reading-prose :where(a) {
+	font-weight: inherit;
+	color: var(--ember);
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 3px;
+	overflow-wrap: anywhere;
+	transition: color 0.16s ease;
+}
+
+.reading-prose :where(a:hover) {
+	color: var(--ink);
+}
+
+.reading-prose :where(ul, ol) {
+	margin: 12px 0 24px;
+	padding-left: 1.5em;
+}
+
+.reading-prose :where(ol) {
+	list-style-type: decimal;
+}
+
+.reading-prose :where(ul) {
+	list-style-type: disc;
+}
+
+.reading-prose :where(li) {
+	margin: 4px 0;
+	padding-left: 0.15em;
+}
+
+.reading-prose :where(li > p) {
+	margin: 8px 0;
+}
+
+.reading-prose :where(li::marker) {
+	color: var(--ink-3);
+}
+
+.reading-prose :where(ol > li::marker) {
+	font-variant-numeric: tabular-nums;
+}
+
+.reading-prose :where(ul ul, ul ol, ol ul, ol ol) {
+	margin: 4px 0;
+}
+
+.reading-prose :where(blockquote) {
+	margin: 24px 0;
+	padding: 2px 0 2px 18px;
+	border-left: 2px solid color-mix(in srgb, var(--ember) 72%, transparent);
+	font-style: normal;
+	font-weight: 400;
+	color: var(--ink-2);
+}
+
+.reading-prose :where(blockquote > p) {
+	margin: 0 0 6px;
+}
+
+.reading-prose :where(blockquote > p:last-child) {
+	margin-bottom: 0;
+}
+
+.reading-prose :where(blockquote > p:first-of-type)::before,
+.reading-prose :where(blockquote > p:last-of-type)::after {
+	content: none;
+}
+
+.reading-prose :where(hr) {
+	display: none;
+}
+
+.reading-prose :where(code) {
+	padding: 0.14em 0.36em;
+	border-radius: 3px;
+	background: color-mix(in srgb, var(--ink) 7%, transparent);
+	font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 0.875em;
+	font-weight: 400;
+	color: var(--ink);
+	overflow-wrap: anywhere;
+	word-break: break-word;
+	white-space: normal;
+}
+
+.reading-prose :where(code)::before,
+.reading-prose :where(code)::after {
+	content: none;
+}
+
+.reading-prose :where(pre) {
+	margin: 32px 0;
+	padding: 20px 24px;
+	border-radius: 4px;
+	background: #142437;
+	color: #e7eef5;
+	font-size: 13px;
+	line-height: 1.65;
+	overflow-x: auto;
+	overscroll-behavior-inline: contain;
+	tab-size: 2;
+	-webkit-overflow-scrolling: touch;
+}
+
+.reading-prose :where(pre code) {
+	display: inline;
+	padding: 0;
+	border-radius: 0;
+	background: transparent;
+	font-family: inherit;
+	font-size: inherit;
+	font-weight: inherit;
+	color: inherit;
+	white-space: pre;
+	overflow-wrap: normal;
+	word-break: normal;
+}
+
+.reading-table {
+	margin: 28px 0;
+	overflow-x: auto;
+	overscroll-behavior-inline: contain;
+	-webkit-overflow-scrolling: touch;
+}
+
+.reading-table:focus-visible {
+	outline: 2px solid var(--blue);
+	outline-offset: 4px;
+}
+
+.reading-prose :where(.reading-table table) {
+	width: max-content;
+	min-width: 100%;
+	max-width: none;
+	margin: 0;
+	border-collapse: collapse;
+	border-spacing: 0;
+	font-size: 14px;
+	line-height: 22px;
+	color: var(--ink);
+}
+
+.reading-prose :where(th) {
+	padding: 10px 16px;
+	border: 0;
+	border-bottom: 1px solid var(--hairline-2);
+	background: color-mix(in srgb, var(--ink) 5%, transparent);
+	font-weight: 600;
+	text-align: left;
+	vertical-align: bottom;
+	white-space: nowrap;
+}
+
+.reading-prose :where(td) {
+	min-width: 6em;
+	max-width: 30rem;
+	padding: 10px 16px;
+	border: 0;
+	border-bottom: 1px solid var(--hairline);
+	vertical-align: top;
+	white-space: normal;
+}
+
+.reading-prose :where(td) :where(code) {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+.reading-prose :where(tbody tr:last-child td) {
+	border-bottom-color: var(--hairline-2);
+}
+
+.reading-prose :where(img) {
+	display: block;
+	max-width: 100%;
+	height: auto;
+	margin: 28px auto;
+	border-radius: 3px;
+}
+
+.reading-prose :where(p:has(> img:only-child)) {
+	margin: 32px 0;
+}
+
+.reading-prose :where(figure) {
+	margin: 32px 0;
+}
+
+.reading-prose :where(figcaption) {
+	margin-top: 10px;
+	font-size: 13px;
+	line-height: 20px;
+	color: var(--ink-3);
+	text-align: center;
+}
+
+.reading-prose :where(.reading-table + .reading-table) {
+	margin-top: 16px;
+}
+
+@media (min-width: 900px) {
+	.post-shell .reading-prose :where(pre, .reading-table, figure, p:has(> img:only-child)) {
+		width: 760px;
+		max-width: 760px;
+		margin-right: -60px;
+		margin-left: -60px;
+	}
+}
+
+.post-footer {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 24px;
+	margin-top: 72px;
+	font-size: 13px;
+	line-height: 20px;
+	color: var(--ink-3);
+}
+
+.post-back {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	color: var(--ink-2);
+	text-decoration: none;
+	transition: color 0.16s ease;
+}
+
+.post-back:hover {
+	color: var(--ember);
+}
+
+.post-top-btn {
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	border: 1px solid var(--ink);
+	border-radius: 0;
+	background: var(--panel);
+	color: var(--ink);
+	box-shadow: 3px 3px 0 color-mix(in srgb, var(--ink) 28%, transparent);
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
+
+.post-top-btn:hover {
+	border-color: var(--ink);
+	color: var(--ember);
+}
+
+@media (max-width: 1080px) {
+	.post-toc {
+		display: none;
+	}
+
+	.post-shell,
+	.post-shell:not(.has-toc) {
+		max-width: 820px;
+	}
+}
+
+@media (max-width: 820px) {
+	.post-shell {
+		padding: 104px 22px 88px;
+	}
+
+	.post-paper {
+		padding: 0 22px;
+	}
+
+	.post-title {
+		font-size: 1.625rem;
+	}
+
+	.reading-prose :where(h1, h2) {
+		margin-top: 52px;
+	}
+
+	.reading-prose :where(pre) {
+		margin: 28px 0;
+		padding: 16px 18px;
+		border-radius: 3px;
+		font-size: 12.5px;
+	}
+
+	.reading-table {
+		margin: 24px 0;
+	}
+}
+
+@media (max-width: 560px) {
+	.post-shell {
+		padding: 98px 12px 72px;
+	}
+
+	.post-paper {
+		padding: 0 14px;
+	}
+
+	.post-title {
+		font-size: 1.5rem;
+	}
+
+	.reading-prose :where(blockquote) {
+		padding-left: 14px;
+	}
+}

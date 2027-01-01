@@ -3,10 +3,12 @@
 "use client";
 
 import { ArrowLeft, ArrowUp } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHotkeysOptional } from "@/components/hotkeys/hotkey-provider";
 import { SiteNav } from "@/components/ui/site-nav";
+import { estimateReadingMinutes, prepareArticle } from "@/lib/blog/article";
 import { formatDate } from "@/lib/utils/format";
 
 interface Props {
@@ -20,41 +22,6 @@ interface Props {
 	};
 }
 
-interface TocItem {
-	id: string;
-	text: string;
-	level: 2 | 3;
-}
-
-function estimateReadingMinutes(html: string) {
-	const text = html
-		.replace(/<[^>]+>/g, " ")
-		.replace(/&[a-z]+;/gi, " ")
-		.replace(/\s+/g, " ")
-		.trim();
-	const chars = text.length;
-	return Math.max(1, Math.round(chars / 420));
-}
-
-function buildToc(html: string): { html: string; toc: TocItem[] } {
-	const toc: TocItem[] = [];
-	const out = html.replace(
-		/<(h[23])([^>]*)>([\s\S]*?)<\/\1>/gi,
-		(match: string, tag: string, attrs: string, inner: string) => {
-			const text = inner
-				.replace(/<[^>]+>/g, "")
-				.replace(/&amp;/g, "&")
-				.trim();
-			if (!text) return match;
-			const existing = attrs.match(/\sid=["']([^"']+)["']/i)?.[1];
-			const id = existing ?? `sec-${toc.length + 1}`;
-			toc.push({ id, text, level: tag.toLowerCase() === "h2" ? 2 : 3 });
-			return existing ? match : `<${tag}${attrs} id="${id}">${inner}</${tag}>`;
-		},
-	);
-	return { html: out, toc };
-}
-
 export function PostView({ post }: Props) {
 	const progressRef = useRef<HTMLDivElement>(null);
 	const router = useRouter();
@@ -64,7 +31,7 @@ export function PostView({ post }: Props) {
 	const [activeId, setActiveId] = useState("");
 	const pctRef = useRef(-1);
 	const minutes = useMemo(() => estimateReadingMinutes(post.content), [post.content]);
-	const { html, toc } = useMemo(() => buildToc(post.content), [post.content]);
+	const { html, toc } = useMemo(() => prepareArticle(post.content), [post.content]);
 	const hasToc = toc.length >= 2;
 
 	useEffect(() => {
@@ -83,7 +50,7 @@ export function PostView({ post }: Props) {
 				let current = toc[0].id;
 				for (const item of toc) {
 					const heading = document.getElementById(item.id);
-					if (heading && heading.getBoundingClientRect().top <= 150) current = item.id;
+					if (heading && heading.getBoundingClientRect().top <= 132) current = item.id;
 				}
 				setActiveId((prev) => (prev === current ? prev : current));
 			}
@@ -109,7 +76,6 @@ export function PostView({ post }: Props) {
 		window.scrollTo({ top: 0, behavior: "smooth" });
 	}, []);
 
-	// Register page-scoped hotkeys with the global system
 	useEffect(() => {
 		if (!hotkeys) return;
 		const offs = [
@@ -121,9 +87,7 @@ export function PostView({ post }: Props) {
 			}),
 		];
 		return () => {
-			offs.forEach((off) => {
-				off();
-			});
+			for (const off of offs) off();
 		};
 	}, [handleBack, hotkeys, scrollTop]);
 
@@ -132,7 +96,7 @@ export function PostView({ post }: Props) {
 		const el = document.getElementById(id);
 		if (!el) return;
 		window.scrollTo({
-			top: el.getBoundingClientRect().top + window.scrollY - 110,
+			top: el.getBoundingClientRect().top + window.scrollY - 108,
 			behavior: "smooth",
 		});
 	};
@@ -165,60 +129,41 @@ export function PostView({ post }: Props) {
 						</nav>
 						<div className="post-toc-foot">
 							<span>{pct}%</span>
+							<span>已读</span>
 						</div>
 					</aside>
 				)}
 
-				<article className="post-paper relative px-1 sm:px-12">
-					<header className="relative mb-12">
-						<div className="mb-4 flex items-center gap-2 text-sm text-muted-foreground">
+				<article className="post-paper">
+					<header className="post-header">
+						<div className="post-meta">
 							{post.created && <time dateTime={post.created}>{formatDate(post.created)}</time>}
-							{post.created && <span className="text-muted-foreground/50">·</span>}
 							<span>{minutes} 分钟阅读</span>
 						</div>
-
-						<h1 className="text-[2rem] font-semibold leading-tight tracking-tight">{post.title}</h1>
-
-						{post.description && (
-							<p className="mt-5 max-w-2xl text-[15px] leading-relaxed text-muted-foreground">
-								{post.description}
-							</p>
-						)}
-
+						<h1 className="post-title">{post.title}</h1>
+						{post.description && <p className="post-desc">{post.description}</p>}
 						{post.tags.length > 0 && (
-							<div className="mt-7 flex flex-wrap gap-2">
+							<div className="post-tags">
 								{post.tags.map((tag) => (
-									<span key={tag} className="text-sm text-muted-foreground">
-										{tag}
-									</span>
+									<span key={tag}>#{tag}</span>
 								))}
 							</div>
 						)}
 					</header>
 
 					<div
-						className="reading-prose prose  relative max-w-none"
+						className="reading-prose prose relative max-w-none"
 						dangerouslySetInnerHTML={{ __html: html }}
 					/>
 
-					<footer className="relative mt-16 border-t border-border pt-8">
-						<div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-							<div>
-								{post.modified && (
-									<div className="mt-2 text-xs text-muted-foreground">
-										最后修订 {formatDate(post.modified)}
-									</div>
-								)}
-							</div>
-							<button
-								type="button"
-								onClick={handleBack}
-								className="inline-flex items-center gap-2 text-primary py-3"
-							>
-								<ArrowLeft size={14} />
-								笔记河
-							</button>
-						</div>
+					<footer className="post-footer">
+						{post.modified && (
+							<span className="post-revised">最后修订 {formatDate(post.modified)}</span>
+						)}
+						<Link href="/blog" onClick={onBackClick} className="post-back">
+							<ArrowLeft size={15} aria-hidden="true" />
+							返回笔记河
+						</Link>
 					</footer>
 				</article>
 			</main>
@@ -229,7 +174,7 @@ export function PostView({ post }: Props) {
 				aria-label="回到顶部"
 				className={`post-top-btn ${showTop ? "is-shown" : ""}`}
 			>
-				<ArrowUp size={16} />
+				<ArrowUp size={16} aria-hidden="true" />
 			</button>
 		</div>
 	);

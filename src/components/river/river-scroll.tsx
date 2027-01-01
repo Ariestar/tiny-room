@@ -83,7 +83,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 
 	const [entered, setEntered] = useState(false);
 	const [igniting, setIgniting] = useState(false);
-	const [labelsOn, setLabelsOn] = useState(true);
+	const [labelsOn, setLabelsOn] = useState(false);
 	const [nearestIndex, setNearestIndex] = useState(posts.length - 1);
 	const [activeYear, setActiveYear] = useState(yearOf(posts[posts.length - 1]?.created));
 	const [focusYear, setFocusYear] = useState<string | null>(null);
@@ -232,9 +232,25 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 		};
 		fitYearRef.current = fitYear;
 
-		const startIdx = Math.max(0, arcs.length - 1);
-		camTarget.current = arcs[startIdx] ?? cl.total * 0.55;
-		camCur.current = camTarget.current;
+		if (arcs.length) {
+			const overview = computeFit(
+				arcs,
+				cl,
+				0,
+				arcs.length - 1,
+				window.innerWidth,
+				window.innerHeight,
+				arcs[0],
+			);
+			camTarget.current = overview.arc;
+			camCur.current = overview.arc;
+			zoomTargetRef.current = overview.z;
+			zoomRef.current = overview.z;
+			fitZoomFloorRef.current = overview.z;
+		} else {
+			camTarget.current = cl.total * 0.55;
+			camCur.current = camTarget.current;
+		}
 
 		const particles = Array.from({ length: 28 }, () => ({
 			arc: Math.random() * cl.total,
@@ -599,11 +615,11 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 		const c = hexOf(adaptTheme(YEAR_THEME[y] ?? FALLBACK, dark).lit);
 		const lit = focusYear !== null ? y === focusYear : y === activeYear;
 		return lit
-			? { color: c, barWidth: 28, barBg: c, barShadow: `0 0 12px ${c}` }
+			? { color: c, barWidth: 20, barBg: c, barShadow: "none" }
 			: {
-					color: dark ? "rgba(255,255,255,0.28)" : "rgba(28,25,23,0.35)",
-					barWidth: 12,
-					barBg: dark ? "rgba(255,255,255,0.2)" : "rgba(28,25,23,0.18)",
+					color: dark ? "rgba(255,255,255,0.36)" : "rgba(28,25,23,0.45)",
+					barWidth: 10,
+					barBg: dark ? "rgba(255,255,255,0.22)" : "rgba(28,25,23,0.2)",
 					barShadow: "none",
 				};
 	};
@@ -724,46 +740,30 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 			{/* bottom timeline */}
 			<div
 				data-river-ui
-				className={`absolute inset-x-0 bottom-0 z-20 px-6 pb-5 transition-all duration-700 ${
+				className={`river-timeline absolute inset-x-0 bottom-0 z-20 px-6 pb-5 transition-all duration-700 ${
 					entered ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
 				}`}
 			>
-				<div className="relative mx-auto h-8 max-w-3xl">
+				<div className="river-timeline-inner">
+					<div className="river-timeline-track" aria-hidden="true" />
 					<div
-						className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2"
-						style={{ background: dark ? "rgba(255,255,255,0.1)" : "rgba(28,25,23,0.12)" }}
-					/>
-					<div
-						className="absolute top-1/2 h-[2px] -translate-y-1/2 rounded-full"
-						style={{
-							width: `${Math.max(1, progress * 100)}%`,
-							background: `linear-gradient(90deg, transparent, ${litHex})`,
-							boxShadow: `0 0 12px ${litHex}88`,
-						}}
+						className="river-timeline-fill"
+						style={{ width: `${Math.max(1, progress * 100)}%`, background: litHex }}
 					/>
 					{yearMarks.map((m) => {
 						const left = ((m.index + 0.5) / Math.max(posts.length, 1)) * 100;
 						const c = hexOf(adaptTheme(YEAR_THEME[m.year] ?? FALLBACK, dark).lit);
-						const on = m.year === activeYear;
 						return (
 							<div
 								key={m.year}
-								className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
-								style={{ left: `${left}%` }}
-							>
-								<div
-									className="h-3 w-px"
-									style={{
-										background: on ? c : dark ? "rgba(255,255,255,0.25)" : "rgba(28,25,23,0.2)",
-										boxShadow: on ? `0 0 8px ${c}` : "none",
-									}}
-								/>
-							</div>
+								data-on={m.year === activeYear}
+								className="river-year-tick"
+								style={{ left: `${left}%`, "--tick": c } as CSSProperties}
+							/>
 						);
 					})}
 					{posts.map((post, i) => {
 						const left = ((i + 0.5) / Math.max(posts.length, 1)) * 100;
-						const on = i === nearestIndex;
 						const c = hexOf(adaptTheme(YEAR_THEME[yearOf(post.created)] ?? FALLBACK, dark).lit);
 						return (
 							<button
@@ -771,14 +771,9 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 								type="button"
 								title={post.title}
 								onClick={() => jumpTo(i)}
-								className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full transition-all duration-200"
-								style={{
-									left: `${left}%`,
-									width: on ? 8 : 6,
-									height: on ? 8 : 6,
-									background: on ? c : dark ? "rgba(255,255,255,0.35)" : "rgba(28,25,23,0.3)",
-									boxShadow: on ? `0 0 12px ${c}` : "none",
-								}}
+								data-on={i === nearestIndex}
+								className="river-timeline-dot"
+								style={{ left: `${left}%`, "--dot": c } as CSSProperties}
 								aria-label={post.title}
 							/>
 						);
