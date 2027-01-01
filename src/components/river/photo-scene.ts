@@ -1,10 +1,9 @@
 /**
- * Photo → character/pixel renderer for 笔记河.
- * One fixed, bundled source photo is sampled into either a colored ASCII plate
- * or an ordered-dither pixel plate. No image generation runs in the browser.
+ * Photo → indexed pixel art renderer for 笔记河.
+ * One fixed, bundled source photo is sampled into a clean 18-color pixel plate.
+ * Light and dark themes share the same quantized index map, so shapes and
+ * regions stay identical across themes and only the palette changes.
  */
-
-export type RenderMode = "ascii" | "pixel";
 
 export interface Camera {
 	x: number;
@@ -20,81 +19,54 @@ export interface ViewRect {
 }
 
 const SOURCE = "/images/river-source.jpg";
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-const ASCII_RAMP = " .,:;~-=+*x#%&@";
-const ASCII_COLS = 168;
-const ASCII_CW = 8;
-const ASCII_CH = 13;
+const SCENE_COLS = 256;
 
-const DARK_COLORS: [number, number, number][] = [
-	[7, 19, 31],
-	[12, 35, 49],
-	[23, 64, 78],
-	[39, 101, 108],
-	[74, 145, 141],
-	[133, 188, 172],
-	[202, 224, 201],
-	[47, 36, 72],
-	[88, 57, 94],
-	[141, 66, 91],
-	[198, 80, 84],
-	[234, 126, 79],
-	[249, 188, 113],
-	[255, 233, 180],
+/** Master palette (daylight). Every scene and boat pixel is quantized to these 18 slots. */
+export const DAY_PALETTE = [
+	"#101c26",
+	"#1f3440",
+	"#2f5560",
+	"#4a7f82",
+	"#7fb0a8",
+	"#b4d4c3",
+	"#d8e0c8",
+	"#f8f2dc",
+	"#f0dfb4",
+	"#d9bd82",
+	"#b58048",
+	"#8c4a35",
+	"#5e2f2d",
+	"#332027",
+	"#657e4e",
+	"#334a37",
+	"#8d8a84",
+	"#5b5a63",
 ];
 
-const PIXEL_DAY = [
-	"#142d3a",
-	"#1e4654",
-	"#2e6970",
-	"#4b8d8d",
-	"#7db6aa",
-	"#b5d0b9",
-	"#f2d9a6",
-	"#f7e8c3",
-	"#ffffff",
-	"#6b3c36",
-	"#9c4d3b",
-	"#d0724c",
-	"#e9a05e",
-	"#3e3150",
-	"#6d4e63",
-	"#a66f77",
-	"#2f3e2b",
-	"#4c693a",
-	"#7d924d",
-	"#1b1f26",
-	"#39434e",
-	"#8e9aa0",
+/**
+ * Night palette, index-for-index with DAY_PALETTE:
+ * cream walls become moonlit slate, ochre roofs dim ember, greens sink into pine.
+ */
+export const NIGHT_PALETTE = [
+	"#03070f",
+	"#07121c",
+	"#0c1f2b",
+	"#14303c",
+	"#1e4350",
+	"#2c5a66",
+	"#3f7179",
+	"#74908f",
+	"#5c7477",
+	"#756c58",
+	"#68503d",
+	"#58372f",
+	"#362324",
+	"#19151e",
+	"#283f31",
+	"#162720",
+	"#37474c",
+	"#202c34",
 ];
-
-const PIXEL_NIGHT = [
-	"#060d1b",
-	"#0b1730",
-	"#122646",
-	"#1b395d",
-	"#265175",
-	"#32708b",
-	"#5296a4",
-	"#86c3b5",
-	"#1c1a34",
-	"#3b2d5c",
-	"#5d3b70",
-	"#8e4c78",
-	"#c45d74",
-	"#e98278",
-	"#ffb37a",
-	"#ffe0a3",
-	"#fff4cf",
-	"#0f2020",
-	"#1a3a33",
-	"#2d5840",
-	"#4b7a4b",
-];
-
-const sceneCache = new Map<string, HTMLCanvasElement>();
-let imagePromise: Promise<HTMLImageElement> | null = null;
-let boatPromise: Promise<BoatAssets> | null = null;
 
 export interface BoatAssets {
 	launch: HTMLImageElement;
@@ -106,24 +78,30 @@ function hexToRgb(hex: string): [number, number, number] {
 	return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-const pixelDayRgb = PIXEL_DAY.map(hexToRgb);
-const pixelNightRgb = PIXEL_NIGHT.map(hexToRgb);
+const dayRgb = DAY_PALETTE.map(hexToRgb);
+const nightRgb = NIGHT_PALETTE.map(hexToRgb);
 
-function bayer(x: number, y: number) {
-	return (BAYER[((x & 3) << 2) | (y & 3)] + 0.5) / 16;
+export function paletteRgb(dark: boolean) {
+	return dark ? nightRgb : dayRgb;
 }
 
-function nearest(r: number, g: number, b: number, palette: [number, number, number][]) {
-	let best = palette[0];
+const sceneCache = new Map<string, HTMLCanvasElement>();
+const indexCache = new WeakMap<HTMLImageElement, { w: number; h: number; indices: Uint8Array }>();
+let imagePromise: Promise<HTMLImageElement> | null = null;
+let boatPromise: Promise<BoatAssets> | null = null;
+
+function nearestIndex(r: number, g: number, b: number) {
+	let best = 0;
 	let bestD = Infinity;
-	for (const p of palette) {
+	for (let k = 0; k < dayRgb.length; k++) {
+		const p = dayRgb[k];
 		const dr = r - p[0];
 		const dg = g - p[1];
 		const db = b - p[2];
 		const d = dr * dr * 0.9 + dg * dg * 1.15 + db * db;
 		if (d < bestD) {
 			bestD = d;
-			best = p;
+			best = k;
 		}
 	}
 	return best;
@@ -167,162 +145,140 @@ export function loadBoatImages() {
 	return boatPromise;
 }
 
-function buildAscii(image: HTMLImageElement) {
-	const canvas = document.createElement("canvas");
-	const rows = Math.round((ASCII_COLS / (image.width / image.height)) * (ASCII_CW / ASCII_CH));
-	const width = ASCII_COLS * ASCII_CW;
-	const height = rows * ASCII_CH;
-	canvas.width = width;
-	canvas.height = height;
+/** Remove isolated single-pixel colour noise without blurring region edges. */
+function cleanIndices(indices: Uint8Array, w: number, h: number) {
+	const out = new Uint8Array(indices);
+	for (let y = 1; y < h - 1; y++) {
+		for (let x = 1; x < w - 1; x++) {
+			const i = y * w + x;
+			const c = indices[i];
+			const n = [indices[i - w], indices[i + w], indices[i - 1], indices[i + 1]];
+			if (n.includes(c)) continue;
+			let replacement = -1;
+			for (const candidate of n) {
+				let count = 0;
+				for (const other of n) if (other === candidate) count++;
+				if (count >= 2) {
+					replacement = candidate;
+					break;
+				}
+			}
+			if (replacement >= 0) out[i] = replacement;
+		}
+	}
+	return out;
+}
 
+function sampleIndices(image: HTMLImageElement, cols: number) {
+	const rows = Math.max(1, Math.round(cols / (image.width / image.height)));
 	const sample = document.createElement("canvas");
-	sample.width = ASCII_COLS;
+	sample.width = cols;
 	sample.height = rows;
 	const sctx = sample.getContext("2d", { willReadFrequently: true });
-	if (!sctx) return canvas;
+	if (!sctx) return { w: cols, h: rows, indices: new Uint8Array(cols * rows) };
 	sctx.imageSmoothingEnabled = true;
-	sctx.drawImage(image, 0, 0, ASCII_COLS, rows);
-	const pixels = sctx.getImageData(0, 0, ASCII_COLS, rows).data;
-
-	const ctx = canvas.getContext("2d");
-	if (!ctx) return canvas;
-	ctx.fillStyle = "#06121d";
-	ctx.fillRect(0, 0, width, height);
-	ctx.font = `13px "JetBrains Mono", ui-monospace, monospace`;
-	ctx.textAlign = "center";
-	ctx.textBaseline = "alphabetic";
-
-	for (let y = 0; y < rows; y++) {
-		for (let x = 0; x < ASCII_COLS; x++) {
-			const i = (y * ASCII_COLS + x) * 4;
-			const r = pixels[i];
-			const g = pixels[i + 1];
-			const b = pixels[i + 2];
-			const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-			const threshold = bayer(x, y) - 0.5;
-			const density = lum ** 0.82 + threshold * 0.15;
-			const idx = Math.max(
-				0,
-				Math.min(ASCII_RAMP.length - 1, Math.floor(density * ASCII_RAMP.length)),
-			);
-			const ch = ASCII_RAMP[idx];
-			if (ch === " ") continue;
-			const c = nearest(r, g, b, DARK_COLORS);
-			ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
-			ctx.fillText(ch, x * ASCII_CW + ASCII_CW / 2, y * ASCII_CH + ASCII_CH - 2);
-		}
+	sctx.imageSmoothingQuality = "high";
+	sctx.drawImage(image, 0, 0, cols, rows);
+	const data = sctx.getImageData(0, 0, cols, rows).data;
+	const raw = new Uint8Array(cols * rows);
+	for (let i = 0, p = 0; i < raw.length; i++, p += 4) {
+		raw[i] = nearestIndex(data[p], data[p + 1], data[p + 2]);
 	}
-	return canvas;
+	return { w: cols, h: rows, indices: cleanIndices(raw, cols, rows) };
 }
 
-function buildPixel(image: HTMLImageElement, dark: boolean) {
+function indicesToCanvas(indices: Uint8Array, w: number, h: number, dark: boolean) {
 	const canvas = document.createElement("canvas");
-	const pw = 256;
-	const ph = Math.round(pw / (image.width / image.height));
-	canvas.width = pw;
-	canvas.height = ph;
-
-	const sample = document.createElement("canvas");
-	sample.width = pw;
-	sample.height = ph;
-	const sctx = sample.getContext("2d", { willReadFrequently: true });
-	if (!sctx) return canvas;
-	sctx.imageSmoothingEnabled = true;
-	sctx.drawImage(image, 0, 0, pw, ph);
-	const src = sctx.getImageData(0, 0, pw, ph).data;
-	const out = new ImageData(pw, ph);
-
-	const palette = dark ? pixelNightRgb : pixelDayRgb;
-	const colors = dark ? PIXEL_NIGHT : PIXEL_DAY;
-	const strength = 30;
-	for (let y = 0; y < ph; y++) {
-		for (let x = 0; x < pw; x++) {
-			const i = (y * pw + x) * 4;
-			const d = (bayer(x, y) - 0.5) * strength;
-			const r = Math.max(0, Math.min(255, src[i] + d));
-			const g = Math.max(0, Math.min(255, src[i + 1] + d));
-			const b = Math.max(0, Math.min(255, src[i + 2] + d));
-			let best = 0;
-			let bestD = Infinity;
-			for (let k = 0; k < palette.length; k++) {
-				const p = palette[k];
-				const dr = r - p[0];
-				const dg = g - p[1];
-				const db = b - p[2];
-				const dist = dr * dr * 0.9 + dg * dg * 1.15 + db * db;
-				if (dist < bestD) {
-					bestD = dist;
-					best = k;
-				}
-			}
-			const c = hexToRgb(colors[best]);
-			out.data[i] = c[0];
-			out.data[i + 1] = c[1];
-			out.data[i + 2] = c[2];
-			out.data[i + 3] = 255;
-		}
-	}
+	canvas.width = w;
+	canvas.height = h;
 	const ctx = canvas.getContext("2d");
 	if (!ctx) return canvas;
-	ctx.putImageData(out, 0, 0);
-	return canvas;
-}
-
-/** Downsample a transparent cutout into a dithered, limited-palette pixel sprite. */
-export function pixelateImage(source: HTMLImageElement, width: number, dark: boolean) {
-	const height = Math.max(4, Math.round((width * source.height) / source.width));
-	const canvas = document.createElement("canvas");
-	canvas.width = width;
-	canvas.height = height;
-	const ctx = canvas.getContext("2d", { willReadFrequently: true });
-	if (!ctx) return canvas;
-	ctx.imageSmoothingEnabled = true;
-	ctx.imageSmoothingQuality = "high";
-	ctx.drawImage(source, 0, 0, width, height);
-	const image = ctx.getImageData(0, 0, width, height);
-	const palette = dark ? pixelNightRgb : pixelDayRgb;
-	const strength = 24;
-	for (let y = 0; y < height; y++) {
-		for (let x = 0; x < width; x++) {
-			const i = (y * width + x) * 4;
-			if (image.data[i + 3] < 112) {
-				image.data[i + 3] = 0;
-				continue;
-			}
-			const d = (bayer(x, y) - 0.5) * strength;
-			const r = Math.max(0, Math.min(255, image.data[i] + d));
-			const g = Math.max(0, Math.min(255, image.data[i + 1] + d));
-			const b = Math.max(0, Math.min(255, image.data[i + 2] + d));
-			let best = 0;
-			let bestD = Infinity;
-			for (let k = 0; k < palette.length; k++) {
-				const p = palette[k];
-				const dr = r - p[0];
-				const dg = g - p[1];
-				const db = b - p[2];
-				const dist = dr * dr * 0.9 + dg * dg * 1.15 + db * db;
-				if (dist < bestD) {
-					bestD = dist;
-					best = k;
-				}
-			}
-			const c = palette[best];
-			image.data[i] = c[0];
-			image.data[i + 1] = c[1];
-			image.data[i + 2] = c[2];
-			image.data[i + 3] = 255;
-		}
+	const image = ctx.createImageData(w, h);
+	const palette = paletteRgb(dark);
+	for (let i = 0, p = 0; i < indices.length; i++, p += 4) {
+		const c = palette[indices[i]];
+		image.data[p] = c[0];
+		image.data[p + 1] = c[1];
+		image.data[p + 2] = c[2];
+		image.data[p + 3] = 255;
 	}
 	ctx.putImageData(image, 0, 0);
 	return canvas;
 }
 
-export function getSceneCanvas(image: HTMLImageElement, dark: boolean, mode: RenderMode) {
-	const key = `${mode}-${dark ? "dark" : "light"}`;
+function sceneIndices(image: HTMLImageElement) {
+	const cached = indexCache.get(image);
+	if (cached) return cached;
+	const built = sampleIndices(image, SCENE_COLS);
+	indexCache.set(image, built);
+	return built;
+}
+
+export function getSceneCanvas(image: HTMLImageElement, dark: boolean) {
+	const key = dark ? "night" : "day";
 	const cached = sceneCache.get(key);
 	if (cached) return cached;
-	const canvas = mode === "ascii" ? buildAscii(image) : buildPixel(image, dark);
+	const { w, h, indices } = sceneIndices(image);
+	const canvas = indicesToCanvas(indices, w, h, dark);
 	sceneCache.set(key, canvas);
+	return canvas;
+}
+
+/** Downsample a transparent cutout into a palette-locked pixel sprite with a 1px ink outline. */
+export function pixelateImage(source: HTMLImageElement, width: number, dark: boolean) {
+	const w = Math.max(6, width);
+	const h = Math.max(4, Math.round((w * source.height) / source.width));
+	const canvas = document.createElement("canvas");
+	canvas.width = w;
+	canvas.height = h;
+	const ctx = canvas.getContext("2d", { willReadFrequently: true });
+	if (!ctx) return canvas;
+	ctx.imageSmoothingEnabled = true;
+	ctx.imageSmoothingQuality = "high";
+	ctx.drawImage(source, 0, 0, w, h);
+	const image = ctx.getImageData(0, 0, w, h);
+	const data = image.data;
+	const indices = new Int16Array(w * h).fill(-1);
+	for (let i = 0, p = 0; i < indices.length; i++, p += 4) {
+		if (data[p + 3] < 128) {
+			data[p + 3] = 0;
+			continue;
+		}
+		indices[i] = nearestIndex(data[p], data[p + 1], data[p + 2]);
+	}
+	const outline = new Uint8Array(w * h);
+	if (w >= 14) {
+		for (let y = 0; y < h; y++) {
+			for (let x = 0; x < w; x++) {
+				const i = y * w + x;
+				if (indices[i] < 0) continue;
+				const edge =
+					x === 0 ||
+					y === 0 ||
+					x === w - 1 ||
+					y === h - 1 ||
+					indices[i - 1] < 0 ||
+					indices[i + 1] < 0 ||
+					indices[i - w] < 0 ||
+					indices[i + w] < 0;
+				if (edge) outline[i] = 1;
+			}
+		}
+	}
+	const palette = paletteRgb(dark);
+	for (let i = 0, p = 0; i < indices.length; i++, p += 4) {
+		const index = indices[i];
+		if (index < 0) {
+			data[p + 3] = 0;
+			continue;
+		}
+		const c = palette[outline[i] ? 0 : index];
+		data[p] = c[0];
+		data[p + 1] = c[1];
+		data[p + 2] = c[2];
+		data[p + 3] = 255;
+	}
+	ctx.putImageData(image, 0, 0);
 	return canvas;
 }
 

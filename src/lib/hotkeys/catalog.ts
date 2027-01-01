@@ -147,13 +147,6 @@ export const HOTKEY_CATALOG: HotkeyCommand[] = [
 		group: "笔记河",
 	},
 	{
-		id: "blog.mode",
-		label: "切换字符 / 像素",
-		keys: ["M"],
-		scope: "blog",
-		group: "笔记河",
-	},
-	{
 		id: "blog.ends",
 		label: "首条 / 末条",
 		keys: ["Home", "End"],
