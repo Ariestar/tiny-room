@@ -11,11 +11,16 @@
 
 ## 风景与笔记河
 
-- 天空、云、河岸、小船分别输出素材；像素画以 512 宽度坐标绘制，运行时使用 `image-rendering: pixelated`。
-- 笔记河改用低分辨率像素缓冲逐帧绘制，再无平滑渐变河道。画面包含抖动草地块、松树与阔叶树、河岸围栏、芦苇、流动水纹、像素灯笼和文章灯标。
-- `src/components/river/render.ts` 以 4px 左右的像素块绘制世界，默认展示 2023–2026 整条河道；滚轮、拖拽、方向键与缩放继续可用。
-- 年份通过两组河岸灯柱和右侧年份面板标记，不再在河道上叠加巨大数字。文章节点是像素灯标，悬停或切换标题后显示方块纸签；标题默认关闭，避免总览重叠。
-- 底部时间线用像素方块代替圆点与发光渐变。亮暗主题使用同一地图构图，亮色为浅绿草地与湖蓝河水，暗色为夜蓝草地与潮蓝河水。
+- 天空、云、河岸、小船分别输出素材；首页像素画以 512 宽度坐标绘制，运行时使用 `image-rendering: pixelated`。
+- 笔记河不再程序化拼装小图标，改为**真实图像 → 浏览器端字符/像素转换**，与首页插画并存为两种房间语言。
+- 底图是固定打包的河岸摄影 `public/images/river-source.jpg`（Picsum #164 / Unsplash，作者 Linh Nguyen，Unsplash License），构建与运行均不调用生图服务。
+- `src/components/river/photo-scene.ts` 在本地把照片采样为两套缓存：
+  - **字符模式**：168 列 JetBrains Mono 字符网格，Bayer 抖动决定字符密度，色彩映射到 14 色夜岸调色板；输出总是深色终端画面，不随亮色页面变白。
+  - **像素模式**：256 宽低分辨率网格，Bayer 有序抖动后映射到 22 色白天或 21 色夜晚调色板，无平滑放回整屏。
+- 深色主题默认字符模式，浅色主题默认像素模式；顶栏按钮或 `M` 可手动切换，手动选择后不再随主题自动切换。
+- 河面叠有 42 个缓慢漂移的闪光字符/像素点；文章节点沿照片里的真实水面曲线排布，亮暗主题与年份色继续保留，点击节点或时间线进入文章。
+- 交互保留：滚轮/←→ 切换笔记，Home/End 首尾，↑↓ 缩放，拖拽在放大或窄屏裁切时平移、总览时横向切换笔记，`1` 总览，`2` 定位当前年份，`0` 复位，`L` 标题，`M` 切换字符/像素。
+- 年份通过右侧面板与底部时间线刻度标记；文章节点是带暗边的亮方块灯标，当前项有脉冲光晕，落在照片中的真实水道区域内。
 
 ## 书室：中文排版
 
@@ -38,12 +43,12 @@
 
 ## 参考与取舍
 
-- [FIELD](https://dbb5eyzm3nnr2.ok.kimi.link/) 与 [Rainy Notes](https://woyeaq6rs2wvq.ok.kimi.link/) 让场景成为主体；这里用贯穿房间的河岸替代粘性章节和参数面板。
-- [Fondazione Lume](https://4qfyau2rmafti.ok.kimi.link/) 的图版与图注关系影响了像素风景与文字排布，[Atelier](https://f3ik6kqtqsf4o.ok.kimi.link/) 的快速浏览用于暗房印样。
-- [ASCII Magic](https://www.ascii-magic.com/) 的抖动、限色像素块、实时预览与低分辨率输出启发了笔记河的逐格渲染。
-- [Nick 的网站再设计](https://x.com/nickch/status/2130705280988061976) 作为整体方向参考：把交互和场景本身做成网页的主角。
+- [ASCII Magic](https://www.ascii-magic.com/) 是字符模式与像素模式的直接参考：图像采样、有序抖动、限色调色板、实时浏览器渲染。
+- [wet-pixels](https://github.com/DeadInternetStudios/wet-pixels) 把像素画面拆成底图、光照、倒影与天气层；河面的漂移闪点、灯标光晕和亮暗配色沿用这种分层思路，当前用 Canvas 2D 实现，不引入 Godot 运行时。
+- [Nick 的 Jog 再设计](https://x.com/nickch/status/2130705280988061976) 强调大幅完整场景与干净文字覆盖，影响河面保留完整摄影构图、界面收缩到四角的留白策略。
+- [FIELD](https://dbb5eyzm3nnr2.ok.kimi.link/) 与 [Rainy Notes](https://woyeaq6rs2wvq.ok.kimi.link/) 让场景成为主体；[Atelier](https://f3ik6kqtqsf4o.ok.kimi.link/) 的快速浏览用于暗房印样。
 - [cuvii 中文排版](https://cuvii.dev/notes/zh/typography/) 提供正文尺度、间距分组、目录和图表破栏的具体数值。
 
 ## 维护
 
-共享导航见 `src/components/ui/site-nav.tsx`，首页小船见 `src/components/home/riverbank.tsx`，笔记河渲染见 `src/components/river/render.ts`，书室样式见 `src/styles/reading.css`，像素河界面见 `src/styles/river.css`。修改河流路径时同步检查灯标、灯笼、年份灯柱与底部时间线。
+共享导航见 `src/components/ui/site-nav.tsx`，首页小船见 `src/components/home/riverbank.tsx`，笔记河渲染见 `src/components/river/river-scroll.tsx` 与 `photo-scene.ts`，底图见 `public/images/river-source.jpg`，书室样式见 `src/styles/reading.css`，河面界面见 `src/styles/river.css`。替换底图时需同步校准 `RIVER_PATH` 上的 28 个灯标与调色板。

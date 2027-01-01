@@ -1,24 +1,20 @@
 "use client";
 
-import { gsap } from "gsap";
 import { useTheme } from "next-themes";
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useHotkeysOptional } from "@/components/hotkeys/hotkey-provider";
 import { SiteNav } from "@/components/ui/site-nav";
-import { computeFit } from "@/lib/river/fit";
-import {
-	adaptTheme,
-	FALLBACK,
-	hexOf,
-	lerp3,
-	monthDay,
-	type RGB,
-	type Theme,
-	YEAR_THEME,
-	yearOf,
-} from "@/lib/river/theme";
-import { buildCenterline, type Centerline, pointAtArc } from "@/lib/river/world";
+import { adaptTheme, FALLBACK, hexOf, monthDay, YEAR_THEME, yearOf } from "@/lib/river/theme";
 import { ArticleNode } from "./article-node";
-import { createSamples, drawFrame, type FrameState, type Samples } from "./render";
+import {
+	type Camera,
+	getSceneCanvas,
+	getViewRect,
+	loadRiverImage,
+	projectPoint,
+	type RenderMode,
+	riverPoint,
+} from "./photo-scene";
 
 interface Post {
 	slug: string;
@@ -32,26 +28,70 @@ interface Props {
 	posts: Post[];
 }
 
-interface Ignite {
-	index: number;
-	start: number;
-}
-
-interface YearMark {
-	year: string;
-	arc: number;
-	index: number;
-}
-
+const DEFAULT_CAMERA: Camera = { x: 0.55, y: 0.52, zoom: 1 };
+const Z_MAX = 2.8;
 const FOCUS_DURATION = 950;
+
+function clamp(v: number, lo: number, hi: number) {
+	return Math.max(lo, Math.min(hi, v));
+}
+
+function notePoint(index: number, count: number) {
+	const t = count <= 1 ? 0.5 : index / (count - 1);
+	const p = riverPoint(t);
+	const width = 0.022 + t * 0.095;
+	const lat = [-0.62, 0.28, -0.08, 0.62, -0.34, 0.12][index % 6];
+	return { u: p.u + p.nu * width * lat, v: p.v + p.nv * width * lat };
+}
+
+function drawMarker(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	core: string,
+	foam: string,
+	dark: boolean,
+	near: boolean,
+	pulse: boolean,
+) {
+	if (near) {
+		ctx.fillStyle = core;
+		for (let d = 0; d < 12; d++) {
+			const a = (d / 12) * Math.PI * 2;
+			const r = 12 + (d % 2) * 2;
+			ctx.globalAlpha = pulse ? 0.75 : 0.38;
+			ctx.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), 2, 2);
+		}
+		ctx.globalAlpha = 1;
+	}
+	const half = near ? 4 : 2;
+	ctx.fillStyle = dark ? "#06121d" : "#17303c";
+	ctx.fillRect(
+		Math.round(x - half - 1),
+		Math.round(y - half - 1),
+		Math.round(half * 2 + 2),
+		Math.round(half * 2 + 2),
+	);
+	ctx.fillStyle = pulse || !near ? foam : core;
+	ctx.fillRect(
+		Math.round(x - half),
+		Math.round(y - half),
+		Math.round(half * 2),
+		Math.round(half * 2),
+	);
+	if (near) {
+		ctx.fillStyle = core;
+		ctx.fillRect(Math.round(x - half), Math.round(y - half), Math.max(1, Math.round(half)), 1);
+		ctx.fillRect(Math.round(x - half), Math.round(y - half), 1, Math.max(1, Math.round(half)));
+	}
+}
 
 export function RiverScroll({ posts: rawPosts }: Props) {
 	const { resolvedTheme } = useTheme();
+	const hotkeys = useHotkeysOptional();
 	const [mounted, setMounted] = useState(false);
 	useEffect(() => setMounted(true), []);
 	const dark = mounted ? resolvedTheme !== "light" : true;
-	const darkRef = useRef(dark);
-	darkRef.current = dark;
 
 	const posts = useMemo(
 		() =>
@@ -66,63 +106,83 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const nodeRefs = useRef<(HTMLButtonElement | null)[]>([]);
 	const isDraggingRef = useRef(false);
-	const igniteRef = useRef<Ignite | null>(null);
-	const fitZoomFloorRef = useRef(0.2);
-	const camTweenRef = useRef<gsap.core.Tween | null>(null);
-	const stepBurstRef = useRef({ dir: 0, count: 0, lastAt: 0 });
-	const goToNoteRef = useRef<(i: number, opts?: { burst?: number }) => void>(() => {});
-	const fitAllRef = useRef<() => void>(() => {});
-	const fitYearRef = useRef<(year?: string) => void>(() => {});
+	const drag = useRef({ active: false, x: 0, y: 0, scrub: 0 });
+	const wheelAccum = useRef(0);
+	const selectedRef = useRef(posts.length - 1);
+	const camTarget = useRef<Camera>({ ...DEFAULT_CAMERA });
+	const camCur = useRef<Camera>({ ...DEFAULT_CAMERA });
+	const sceneRef = useRef<{ image: HTMLImageElement | null }>({ image: null });
+	const modeTouched = useRef(false);
+	const focusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-	const camTarget = useRef(0);
-	const camCur = useRef(0);
-	const velocity = useRef(0);
-	const zoomTargetRef = useRef(1);
-	const zoomRef = useRef(1);
-	const nearestIndexRef = useRef(posts.length - 1);
-
+	const [image, setImage] = useState<HTMLImageElement | null>(null);
+	const [loadError, setLoadError] = useState(false);
+	const [mode, setMode] = useState<RenderMode>("ascii");
 	const [entered, setEntered] = useState(false);
 	const [igniting, setIgniting] = useState(false);
 	const [labelsOn, setLabelsOn] = useState(false);
 	const [nearestIndex, setNearestIndex] = useState(posts.length - 1);
-	const [activeYear, setActiveYear] = useState(yearOf(posts[posts.length - 1]?.created));
 	const [focusYear, setFocusYear] = useState<string | null>(null);
 	const [zoomHud, setZoomHud] = useState("1.0×");
-	const [progress, setProgress] = useState(0);
-	const [lit, setLit] = useState<RGB>(adaptTheme(YEAR_THEME[activeYear] ?? FALLBACK, dark).lit);
-	const [note, setNote] = useState({
-		year: yearOf(posts[posts.length - 1]?.created),
-		date: monthDay(posts[posts.length - 1]?.created),
-		title: posts[posts.length - 1]?.title ?? "",
-		tags: posts[posts.length - 1]?.tags ?? [],
-	});
 
+	useEffect(() => {
+		if (!mounted || modeTouched.current) return;
+		setMode(dark ? "ascii" : "pixel");
+	}, [dark, mounted]);
+
+	const toggleMode = useCallback(() => {
+		modeTouched.current = true;
+		setMode((v) => (v === "ascii" ? "pixel" : "ascii"));
+	}, []);
+
+	const stageDark = dark || mode === "ascii";
+	const nearestPost = posts[nearestIndex];
+	const note = {
+		year: yearOf(nearestPost?.created),
+		date: monthDay(nearestPost?.created),
+		title: nearestPost?.title ?? "",
+		tags: nearestPost?.tags ?? [],
+	};
+	const activeYear = note.year;
 	const yearMarks = useMemo(() => {
-		const marks: YearMark[] = [];
+		const marks: { year: string; index: number }[] = [];
 		let prev = "";
 		posts.forEach((p, i) => {
 			const y = yearOf(p.created);
 			if (y !== prev) {
-				marks.push({ year: y, arc: 0, index: i });
+				marks.push({ year: y, index: i });
 				prev = y;
 			}
 		});
 		return marks;
 	}, [posts]);
+	const years = useMemo(() => [...new Set(posts.map((p) => yearOf(p.created)))], [posts]);
+	const progress = posts.length ? (nearestIndex + 1) / posts.length : 0;
+	const selectedTheme = adaptTheme(YEAR_THEME[activeYear] ?? FALLBACK, stageDark);
+	const litHex = hexOf(selectedTheme.lit);
 
-	const years = useMemo(() => {
-		const s = new Set<string>();
-		for (const p of posts) s.add(yearOf(p.created));
-		return [...s];
-	}, [posts]);
-
-	const focusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+	selectedRef.current = nearestIndex;
+	sceneRef.current.image = image;
 
 	useEffect(() => {
-		const t = requestAnimationFrame(() => setEntered(true));
+		const raf = requestAnimationFrame(() => setEntered(true));
 		return () => {
-			cancelAnimationFrame(t);
+			cancelAnimationFrame(raf);
 			if (focusTimer.current) clearTimeout(focusTimer.current);
+		};
+	}, []);
+
+	useEffect(() => {
+		let alive = true;
+		loadRiverImage()
+			.then((img) => {
+				if (alive) setImage(img);
+			})
+			.catch(() => {
+				if (alive) setLoadError(true);
+			});
+		return () => {
+			alive = false;
 		};
 	}, []);
 
@@ -132,89 +192,49 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 		return () => window.removeEventListener("river:toggle-labels", onToggle as EventListener);
 	}, []);
 
-	useEffect(() => {
-		const canvas = canvasRef.current;
-		if (!canvas) return;
-		const ctx = canvas.getContext("2d", { alpha: false });
-		if (!ctx) return;
-
-		const cl: Centerline = buildCenterline();
-		const samples: Samples = createSamples();
-
-		const arcs = posts.map((_, i) => {
-			const pad = cl.total * 0.12;
-			const span = cl.total - pad * 2;
-			return pad + ((i + 0.5) / Math.max(posts.length, 1)) * span;
-		});
-		const yearPts = yearMarks.map((m) => ({ ...m, arc: arcs[m.index] ?? 0 }));
-		const yearArcs = yearPts.map((y) => y.arc);
-
-		const yearThemeAt = (arc: number): Theme => {
-			if (yearPts.length === 0) return adaptTheme(FALLBACK, darkRef.current);
-			let i = 0;
-			while (i < yearPts.length - 1 && yearArcs[i + 1] <= arc) i++;
-			return adaptTheme(YEAR_THEME[yearPts[i].year] ?? FALLBACK, darkRef.current);
-		};
-
-		const killCamTween = () => {
-			camTweenRef.current?.kill();
-			camTweenRef.current = null;
-		};
-
-		const applyFit = (fromIdx: number, toIdx: number, opts?: { setFloor?: boolean }) => {
-			velocity.current = 0;
-			killCamTween();
-			const { z, arc } = computeFit(
-				arcs,
-				cl,
-				fromIdx,
-				toIdx,
-				window.innerWidth,
-				window.innerHeight,
-				camTarget.current,
-			);
-			if (opts?.setFloor || (fromIdx === 0 && toIdx >= arcs.length - 1)) {
-				fitZoomFloorRef.current = z;
+	const selectIndex = useCallback(
+		(index: number, options?: { focus?: boolean }) => {
+			if (!posts.length) return;
+			const i = clamp(index, 0, posts.length - 1);
+			selectedRef.current = i;
+			setNearestIndex(i);
+			const post = posts[i];
+			const y = yearOf(post?.created);
+			if (options?.focus !== false) {
+				setFocusYear(y);
+				if (focusTimer.current) clearTimeout(focusTimer.current);
+				focusTimer.current = setTimeout(() => setFocusYear(null), FOCUS_DURATION);
 			}
-			camTweenRef.current = gsap.to([camTarget, camCur], {
-				current: arc,
-				duration: 0.55,
-				ease: "power3.inOut",
-				overwrite: true,
-			});
-			gsap.to([zoomTargetRef, zoomRef], {
-				current: Math.max(z, fitZoomFloorRef.current),
-				duration: 0.55,
-				ease: "power3.inOut",
-				overwrite: true,
-			});
-		};
+			if (camTarget.current.zoom > 1.05) {
+				const p = notePoint(i, posts.length);
+				camTarget.current = { ...camTarget.current, x: p.u, y: p.v };
+			}
+		},
+		[posts],
+	);
 
-		const goToNote = (index: number, opts?: { burst?: number }) => {
-			if (!arcs.length) return;
-			const i = Math.max(0, Math.min(arcs.length - 1, index));
-			velocity.current = 0;
-			killCamTween();
-			const b = Math.min(8, opts?.burst ?? 0);
-			const duration = Math.max(0.12, 0.34 - b * 0.028);
-			camTweenRef.current = gsap.to([camTarget, camCur], {
-				current: arcs[i],
-				duration,
-				ease: b > 2 ? "power4.out" : "power3.out",
-				overwrite: true,
-			});
-		};
-		goToNoteRef.current = goToNote;
+	const stepNote = useCallback(
+		(dir: number) => {
+			selectIndex(selectedRef.current + dir);
+		},
+		[selectIndex],
+	);
 
-		const fitAll = () => {
-			if (!arcs.length) return;
-			applyFit(0, arcs.length - 1, { setFloor: true });
-		};
-		fitAllRef.current = fitAll;
+	const fitAll = useCallback(() => {
+		camTarget.current = { ...DEFAULT_CAMERA };
+	}, []);
 
-		const fitYear = (year?: string) => {
-			if (!arcs.length || !posts.length) return;
-			const y = year || yearOf(posts[nearestIndexRef.current]?.created);
+	const zoomBy = useCallback((factor: number) => {
+		camTarget.current = {
+			...camTarget.current,
+			zoom: clamp(camTarget.current.zoom * factor, 1, Z_MAX),
+		};
+	}, []);
+
+	const fitYear = useCallback(
+		(year?: string) => {
+			if (!posts.length) return;
+			const y = year || yearOf(posts[selectedRef.current]?.created);
 			let lo = -1;
 			let hi = -1;
 			for (let i = 0; i < posts.length; i++) {
@@ -223,345 +243,274 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 					hi = i;
 				}
 			}
-			if (lo < 0) {
-				goToNote(nearestIndexRef.current, { burst: 0 });
-				return;
-			}
-			applyFit(lo, hi);
-			setActiveYear(y);
-		};
-		fitYearRef.current = fitYear;
-
-		if (arcs.length) {
-			const overview = computeFit(
-				arcs,
-				cl,
-				0,
-				arcs.length - 1,
-				window.innerWidth,
-				window.innerHeight,
-				arcs[0],
+			if (lo < 0) return;
+			const pts = [] as { u: number; v: number }[];
+			for (let i = lo; i <= hi; i++) pts.push(notePoint(i, posts.length));
+			const minU = Math.min(...pts.map((p) => p.u));
+			const maxU = Math.max(...pts.map((p) => p.u));
+			const minV = Math.min(...pts.map((p) => p.v));
+			const maxV = Math.max(...pts.map((p) => p.v));
+			const img = sceneRef.current.image;
+			const aspect = window.innerWidth / window.innerHeight;
+			const imgAspect = img ? img.width / img.height : 1.6;
+			const base = getViewRect(aspect, imgAspect, { x: 0.5, y: 0.5, zoom: 1 });
+			const need = Math.min(
+				base.vw / Math.max(0.12, maxU - minU + 0.16),
+				base.vh / Math.max(0.1, maxV - minV + 0.12),
 			);
-			camTarget.current = overview.arc;
-			camCur.current = overview.arc;
-			zoomTargetRef.current = overview.z;
-			zoomRef.current = overview.z;
-			fitZoomFloorRef.current = overview.z;
-		} else {
-			camTarget.current = cl.total * 0.55;
-			camCur.current = camTarget.current;
-		}
+			camTarget.current = {
+				x: (minU + maxU) / 2,
+				y: (minV + maxV) / 2,
+				zoom: clamp(need, 1, 1.75),
+			};
+			selectIndex(hi);
+		},
+		[posts, selectIndex],
+	);
 
-		const particles = Array.from({ length: 28 }, () => ({
-			arc: Math.random() * cl.total,
-			lat: (Math.random() * 2 - 1) * 0.82,
-			speed: 22 + Math.random() * 48,
-			r: 0.6 + Math.random() * 1.6,
-			a: 0.22 + Math.random() * 0.38,
-			phase: Math.random() * Math.PI * 2,
+	const handleIgnite = useCallback(
+		(index: number, permalink: string) => {
+			if (igniting) return;
+			setIgniting(true);
+			selectIndex(index, { focus: false });
+			setTimeout(() => {
+				window.location.href = permalink;
+			}, 620);
+		},
+		[igniting, selectIndex],
+	);
+
+	useEffect(() => {
+		const canvas = canvasRef.current;
+		const img = image;
+		if (!canvas || !img) return;
+		const ctx = canvas.getContext("2d", { alpha: false });
+		if (!ctx) return;
+
+		const scene = getSceneCanvas(img, stageDark, mode);
+		const imgAspect = img.width / img.height;
+		const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+		const noteUV = posts.map((_, i) => notePoint(i, posts.length));
+		const motes = Array.from({ length: 42 }, (_, i) => ({
+			t: (i * 0.618 + 0.11) % 1,
+			lat: (((i * 37) % 19) / 19 - 0.5) * 1.55,
+			speed: 0.008 + ((i * 13) % 9) * 0.0016,
+			phase: i * 1.73,
+			glyph: "~-=.".charAt(i % 4),
 		}));
 
-		const bankMarks = Array.from({ length: 36 }, (_, i) => ({
-			arc: ((i + 0.4) / 36) * cl.total,
-			side: i % 2 === 0 ? 1 : -1,
-			len: 8 + (i % 5) * 2.2,
-			phase: i * 0.37,
-		}));
-
-		const refreshZoomFloor = () => {
-			if (!arcs.length) return;
-			const { z } = computeFit(
-				arcs,
-				cl,
-				0,
-				arcs.length - 1,
-				window.innerWidth,
-				window.innerHeight,
-				camTarget.current,
-			);
-			fitZoomFloorRef.current = z;
-			if (zoomTargetRef.current < z) zoomTargetRef.current = z;
-			if (zoomRef.current < z) zoomRef.current = z;
-		};
-
-		const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
 		let W = 0;
 		let H = 0;
+		let dpr = 1;
 		let raf = 0;
-		let time = 0;
 		let last = performance.now();
-		let lastDragDelta = 0;
-		let hudTick = 0;
-		let lastNearest = -1;
-		let lastYear = "";
-
-		const init = yearThemeAt(camCur.current);
-		let blendLit = [...init.lit] as RGB;
-		let blendVoid = [...init.void] as RGB;
-		let blendGlow = [...init.glow] as RGB;
-		let blendDeep = [...init.deep] as RGB;
-		let blendMid = [...init.mid] as RGB;
-		let blendFoam = [...init.foam] as RGB;
-		let blendBank = [...init.bank] as RGB;
+		let time = 0;
+		let hud = "";
+		let dragScrub = 0;
 
 		const resize = () => {
 			W = window.innerWidth;
 			H = window.innerHeight;
+			dpr = Math.min(window.devicePixelRatio || 1, 2);
 			canvas.width = Math.floor(W * dpr);
 			canvas.height = Math.floor(H * dpr);
 			canvas.style.width = `${W}px`;
 			canvas.style.height = `${H}px`;
-			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-			refreshZoomFloor();
 		};
 		resize();
 
-		const toScreen = (wx: number, wy: number, camX: number, camY: number, z: number) => ({
-			x: (wx - camX) * z + W / 2,
-			y: (wy - camY) * z + H / 2,
-		});
-
-		const render = () => {
-			const now = performance.now();
+		const draw = (now: number) => {
 			const dt = Math.min(0.05, (now - last) / 1000);
 			last = now;
-			time += dt;
+			if (!reduced) time += dt;
+			const follow = 1 - Math.exp(-dt * 9);
+			if (reduced) {
+				camCur.current = { ...camTarget.current };
+			} else {
+				camCur.current.x += (camTarget.current.x - camCur.current.x) * follow;
+				camCur.current.y += (camTarget.current.y - camCur.current.y) * follow;
+				camCur.current.zoom += (camTarget.current.zoom - camCur.current.zoom) * follow;
+			}
+			const zoom = camCur.current.zoom;
+			const nextHud = `${zoom.toFixed(1)}×`;
+			if (nextHud !== hud) {
+				hud = nextHud;
+				setZoomHud(nextHud);
+			}
+			const view = getViewRect(W / H, imgAspect, camCur.current);
+			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			ctx.imageSmoothingEnabled = false;
+			ctx.fillStyle = stageDark ? "#06121d" : "#f4efe3";
+			ctx.fillRect(0, 0, W, H);
+			ctx.drawImage(
+				scene,
+				view.u0 * scene.width,
+				view.v0 * scene.height,
+				view.vw * scene.width,
+				view.vh * scene.height,
+				0,
+				0,
+				W,
+				H,
+			);
 
-			camTarget.current += velocity.current;
-			velocity.current *= 0.88;
-			camTarget.current = Math.max(0, Math.min(cl.total, camTarget.current));
-			const follow = camTweenRef.current?.isActive() ? 0.28 : 0.16;
-			camCur.current += (camTarget.current - camCur.current) * follow;
-			zoomRef.current += (zoomTargetRef.current - zoomRef.current) * Math.min(1, dt * 12);
-			const z = zoomRef.current;
-
-			const camPt = pointAtArc(camCur.current, cl);
-			const target = yearThemeAt(camCur.current);
-			const bk = Math.min(1, dt * 4.5);
-			blendLit = lerp3(blendLit, target.lit, bk);
-			blendVoid = lerp3(blendVoid, target.void, bk);
-			blendGlow = lerp3(blendGlow, target.glow, bk);
-			blendDeep = lerp3(blendDeep, target.deep, bk);
-			blendMid = lerp3(blendMid, target.mid, bk);
-			blendFoam = lerp3(blendFoam, target.foam, bk);
-			blendBank = lerp3(blendBank, target.bank, bk);
-
-			if (!document.hidden) {
-				const blend: Theme = {
-					deep: blendDeep,
-					mid: blendMid,
-					lit: blendLit,
-					foam: blendFoam,
-					bank: blendBank,
-					glow: blendGlow,
-					void: blendVoid,
-				};
-				const st: FrameState = {
-					ctx,
-					cl,
-					W,
-					H,
-					dpr,
-					time,
-					dt,
-					dark: darkRef.current,
-					blend,
-					camArc: camCur.current,
-					camPt,
-					z,
-					cull: (Math.hypot(W, H) * 0.75) / Math.max(0.5, z),
-					samples,
-					arcs,
-					yearPts,
-					particles,
-					bankMarks,
-					ignite: igniteRef.current,
-					yearThemeAt,
-				};
-				drawFrame(st);
+			// Drifting light on the canal: glyphs in ASCII mode, pixel glints in pixel mode.
+			for (let i = 0; i < motes.length; i++) {
+				const m = motes[i];
+				const t = (m.t + time * m.speed * 6) % 1;
+				const p = riverPoint(t);
+				const width = 0.024 + t * 0.11;
+				const u = p.u + p.nu * width * m.lat;
+				const v = p.v + p.nv * width * m.lat;
+				const s = projectPoint(u, v, view, W, H);
+				if (!s.visible) continue;
+				const twinkle = 0.5 + 0.5 * Math.sin(time * 1.9 + m.phase);
+				if (mode === "ascii") {
+					ctx.font = `11px "JetBrains Mono", ui-monospace, monospace`;
+					ctx.textAlign = "center";
+					ctx.textBaseline = "middle";
+					ctx.fillStyle = stageDark
+						? `rgba(160,222,207,${(0.22 + twinkle * 0.48).toFixed(2)})`
+						: `rgba(34,105,103,${(0.24 + twinkle * 0.44).toFixed(2)})`;
+					ctx.fillText(m.glyph, s.x, s.y);
+				} else {
+					ctx.fillStyle = stageDark
+						? `rgba(255,230,170,${(0.25 + twinkle * 0.55).toFixed(2)})`
+						: `rgba(255,255,255,${(0.35 + twinkle * 0.5).toFixed(2)})`;
+					ctx.fillRect(Math.round(s.x), Math.round(s.y), twinkle > 0.55 ? 3 : 2, 2);
+				}
 			}
 
-			// DOM hit targets always in screen pixels
+			const pulseFrame = Math.sin(time * 2.2) > 0.15;
+			for (let i = 0; i < posts.length; i++) {
+				const uv = noteUV[i];
+				const s = projectPoint(uv.u, uv.v, view, W, H);
+				if (!s.visible) continue;
+				const th = adaptTheme(YEAR_THEME[yearOf(posts[i].created)] ?? FALLBACK, stageDark);
+				drawMarker(
+					ctx,
+					s.x,
+					s.y,
+					hexOf(th.lit),
+					hexOf(th.foam),
+					stageDark,
+					i === selectedRef.current,
+					Math.sin(time * 2.1 + i * 0.7) > 0.15 || pulseFrame,
+				);
+			}
+
 			const nodes = nodeRefs.current;
-			for (let i = 0; i < arcs.length; i++) {
+			for (let i = 0; i < noteUV.length; i++) {
 				const el = nodes[i];
 				if (!el) continue;
-				const p = pointAtArc(arcs[i], cl);
-				const s = toScreen(p.x, p.y, camPt.x, camPt.y, z);
-				const on = s.x > -160 && s.x < W + 160 && s.y > -100 && s.y < H + 100;
-				el.style.opacity = on ? "1" : "0";
-				el.style.pointerEvents = on ? "auto" : "none";
+				const s = projectPoint(noteUV[i].u, noteUV[i].v, view, W, H);
+				el.style.opacity = s.visible ? "1" : "0";
+				el.style.pointerEvents = s.visible ? "auto" : "none";
 				el.style.transform = `translate3d(${s.x}px, ${s.y}px, 0) translate(-50%, -50%)`;
 			}
-
-			hudTick += dt;
-			if (hudTick > 0.12) {
-				hudTick = 0;
-				setZoomHud(`${z.toFixed(1)}×`);
-				setLit([...blendLit]);
-				setProgress(cl.total > 0 ? camCur.current / cl.total : 0);
-
-				let best = 0;
-				let bestD = Infinity;
-				for (let i = 0; i < arcs.length; i++) {
-					const d = Math.abs(arcs[i] - camCur.current);
-					if (d < bestD) {
-						bestD = d;
-						best = i;
-					}
-				}
-
-				if (best !== lastNearest) {
-					lastNearest = best;
-					setNearestIndex(best);
-					const post = posts[best];
-					if (post) {
-						setNote({
-							year: yearOf(post.created),
-							date: monthDay(post.created),
-							title: post.title,
-							tags: post.tags,
-						});
-					}
-				}
-
-				const y = yearOf(posts[best]?.created);
-				if (y !== lastYear) {
-					lastYear = y;
-					setActiveYear(y);
-					setFocusYear(y);
-					if (focusTimer.current) clearTimeout(focusTimer.current);
-					focusTimer.current = setTimeout(() => setFocusYear(null), FOCUS_DURATION);
-				}
-			}
-
-			raf = requestAnimationFrame(render);
+			raf = requestAnimationFrame(draw);
 		};
-		render();
-
-		// ---- input ----
-		const Z_MAX = 2.2;
-		const setZoom = (v: number) => {
-			const floor = fitZoomFloorRef.current || 0.2;
-			zoomTargetRef.current = Math.min(Z_MAX, Math.max(floor, v));
-		};
-		const zoomBy = (factor: number) => setZoom(zoomTargetRef.current * factor);
-
-		const nearestNoteIndex = () => {
-			if (!arcs.length) return 0;
-			let best = 0;
-			let bestD = Infinity;
-			for (let i = 0; i < arcs.length; i++) {
-				const d = Math.abs(arcs[i] - camCur.current);
-				if (d < bestD) {
-					bestD = d;
-					best = i;
-				}
-			}
-			return best;
-		};
+		raf = requestAnimationFrame(draw);
 
 		const onWheel = (e: WheelEvent) => {
+			if (hotkeys?.open) return;
 			e.preventDefault();
 			e.stopPropagation();
 			let dy = e.deltaY;
 			if (e.deltaMode === 1) dy *= 16;
 			else if (e.deltaMode === 2) dy *= H;
-
 			if (e.ctrlKey || e.metaKey) {
 				zoomBy(Math.exp(-dy * 0.0018));
 				return;
 			}
-			camTweenRef.current?.kill();
-			velocity.current += dy * 1.85;
-			lastDragDelta = 0;
+			wheelAccum.current += dy;
+			if (Math.abs(wheelAccum.current) > 42) {
+				const dir = wheelAccum.current > 0 ? 1 : -1;
+				wheelAccum.current = 0;
+				stepNote(dir);
+			}
 		};
 
-		let downX = 0;
-		let lastX = 0;
-		let active = false;
 		const onDown = (e: PointerEvent) => {
-			const t = e.target as HTMLElement | null;
-			if (t?.closest?.("[data-river-ui], .site-chrome")) return;
-			active = true;
-			downX = lastX = e.clientX;
+			const target = e.target as HTMLElement | null;
+			if (target?.closest?.("[data-river-ui], .site-chrome")) return;
+			if (e.button !== 0) return;
+			drag.current = { active: true, x: e.clientX, y: e.clientY, scrub: 0 };
+			dragScrub = 0;
 			isDraggingRef.current = false;
-			velocity.current = 0;
-			camTweenRef.current?.kill();
 		};
+
 		const onMove = (e: PointerEvent) => {
-			if (!active) return;
-			const dx = e.clientX - lastX;
-			lastX = e.clientX;
-			if (Math.abs(e.clientX - downX) > 6) isDraggingRef.current = true;
-			const world = (dx * 3) / Math.max(0.5, zoomTargetRef.current);
-			camTarget.current -= world;
-			lastDragDelta = -world;
+			if (!drag.current.active) return;
+			const dx = e.clientX - drag.current.x;
+			const dy = e.clientY - drag.current.y;
+			drag.current.x = e.clientX;
+			drag.current.y = e.clientY;
+			if (!drag.current.active) return;
+			if (Math.abs(dx) + Math.abs(dy) > 2) isDraggingRef.current = true;
+			const view = getViewRect(W / H, imgAspect, camCur.current);
+			const canPan = view.vw < 0.999 || view.vh < 0.999;
+			if (canPan) {
+				const nx = camTarget.current.x - (dx / W) * view.vw;
+				const ny = camTarget.current.y - (dy / H) * view.vh;
+				camTarget.current = {
+					...camTarget.current,
+					x: clamp(nx, view.vw / 2, 1 - view.vw / 2),
+					y: clamp(ny, view.vh / 2, 1 - view.vh / 2),
+				};
+			} else {
+				dragScrub += dx;
+				if (Math.abs(dragScrub) > 48) {
+					stepNote(dragScrub > 0 ? -1 : 1);
+					dragScrub = 0;
+				}
+			}
 		};
+
 		const onUp = () => {
-			if (active && isDraggingRef.current) velocity.current = lastDragDelta * 0.6;
-			active = false;
+			drag.current.active = false;
+			requestAnimationFrame(() => {
+				isDraggingRef.current = false;
+			});
 		};
+
 		const onKey = (e: KeyboardEvent) => {
+			if (hotkeys?.open) return;
+			const tag = (e.target as HTMLElement | null)?.tagName;
+			if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 			if (e.key === "ArrowUp" || e.key === "=" || e.key === "+") {
 				e.preventDefault();
-				zoomBy(1.1);
-				return;
-			}
-			if (e.key === "ArrowDown" || e.key === "-" || e.key === "_") {
+				zoomBy(1.12);
+			} else if (e.key === "ArrowDown" || e.key === "-" || e.key === "_") {
 				e.preventDefault();
-				zoomBy(1 / 1.1);
-				return;
-			}
-			if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+				zoomBy(1 / 1.12);
+			} else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
 				e.preventDefault();
-				const dir = e.key === "ArrowRight" ? 1 : -1;
-				const now = performance.now();
-				const burst = stepBurstRef.current;
-				if (burst.dir === dir && now - burst.lastAt < 320) {
-					burst.count = Math.min(10, burst.count + 1);
-				} else {
-					burst.count = 0;
-					burst.dir = dir;
-				}
-				burst.lastAt = now;
-				const stride = 1 + (burst.count >= 3 ? Math.floor((burst.count - 2) / 2) : 0);
-				const base = nearestNoteIndex();
-				const next = Math.max(0, Math.min(arcs.length - 1, base + dir * stride));
-				goToNoteRef.current(next, { burst: burst.count });
-				return;
-			}
-			if (e.key === "Home") {
+				stepNote(e.key === "ArrowRight" ? 1 : -1);
+			} else if (e.key === "Home") {
 				e.preventDefault();
-				stepBurstRef.current = { dir: 0, count: 0, lastAt: 0 };
-				goToNoteRef.current(0, { burst: 0 });
-				return;
-			}
-			if (e.key === "End") {
+				selectIndex(0);
+			} else if (e.key === "End") {
 				e.preventDefault();
-				stepBurstRef.current = { dir: 0, count: 0, lastAt: 0 };
-				goToNoteRef.current(arcs.length - 1, { burst: 0 });
-				return;
-			}
-			if (e.key === "0" && !e.ctrlKey && !e.metaKey) {
+				selectIndex(posts.length - 1);
+			} else if (e.key === "0" && !e.ctrlKey && !e.metaKey) {
 				e.preventDefault();
-				gsap.to(zoomTargetRef, { current: 1, duration: 0.35, ease: "power2.out", overwrite: true });
-				return;
-			}
-			if (e.key === "1" && !e.ctrlKey && !e.metaKey) {
+				camTarget.current = { ...DEFAULT_CAMERA };
+			} else if (e.key === "1" && !e.ctrlKey && !e.metaKey) {
 				e.preventDefault();
-				fitAllRef.current();
-				return;
-			}
-			if (e.key === "2" && !e.ctrlKey && !e.metaKey) {
+				fitAll();
+			} else if (e.key === "2" && !e.ctrlKey && !e.metaKey) {
 				e.preventDefault();
-				fitYearRef.current();
-				return;
-			}
-			if ((e.key === "l" || e.key === "L") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+				fitYear();
+			} else if ((e.key === "l" || e.key === "L") && !e.ctrlKey && !e.metaKey && !e.altKey) {
 				e.preventDefault();
-				window.dispatchEvent(new Event("river:toggle-labels"));
-				return;
+				setLabelsOn((v) => !v);
+			} else if ((e.key === "m" || e.key === "M") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+				e.preventDefault();
+				setMode((v) => {
+					modeTouched.current = true;
+					return v === "ascii" ? "pixel" : "ascii";
+				});
 			}
 		};
 
@@ -570,79 +519,68 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 		window.addEventListener("pointerdown", onDown);
 		window.addEventListener("pointermove", onMove);
 		window.addEventListener("pointerup", onUp);
+		window.addEventListener("pointercancel", onUp);
 		window.addEventListener("keydown", onKey);
 
 		return () => {
 			cancelAnimationFrame(raf);
-			camTweenRef.current?.kill();
 			window.removeEventListener("resize", resize);
 			window.removeEventListener("wheel", onWheel);
 			window.removeEventListener("pointerdown", onDown);
 			window.removeEventListener("pointermove", onMove);
 			window.removeEventListener("pointerup", onUp);
+			window.removeEventListener("pointercancel", onUp);
 			window.removeEventListener("keydown", onKey);
 		};
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [posts, yearMarks]);
+	}, [
+		stageDark,
+		fitAll,
+		fitYear,
+		hotkeys?.open,
+		image,
+		mode,
+		posts,
+		selectIndex,
+		stepNote,
+		zoomBy,
+	]);
 
-	nearestIndexRef.current = nearestIndex;
-
-	const handleIgnite = (index: number, permalink: string) => {
-		if (igniting) return;
-		setIgniting(true);
-		igniteRef.current = { index, start: performance.now() };
-		setTimeout(() => {
-			window.location.href = permalink;
-		}, 680);
-	};
-
-	const jumpTo = (index: number) => {
-		stepBurstRef.current = { dir: 0, count: 0, lastAt: 0 };
-		goToNoteRef.current(index, { burst: 0 });
-	};
-
-	const jumpToYear = (year: string) => {
-		fitYearRef.current(year);
-	};
-
-	const nearestPost = posts[nearestIndex];
-	const litHex = hexOf(lit);
-	const stageBg = dark ? "#030308" : "#f2eee8";
-
-	const yearBtnStyle = (
-		y: string,
-	): { color: string; barWidth: number; barBg: string; barShadow: string } => {
-		const c = hexOf(adaptTheme(YEAR_THEME[y] ?? FALLBACK, dark).lit);
-		const lit = focusYear !== null ? y === focusYear : y === activeYear;
-		return lit
-			? { color: c, barWidth: 20, barBg: c, barShadow: "none" }
+	const yearBtnStyle = (y: string) => {
+		const c = hexOf(adaptTheme(YEAR_THEME[y] ?? FALLBACK, stageDark).lit);
+		const on = focusYear !== null ? y === focusYear : y === activeYear;
+		return on
+			? { color: c, barWidth: 20, barBg: c }
 			: {
-					color: dark ? "rgba(255,255,255,0.36)" : "rgba(28,25,23,0.45)",
+					color: stageDark ? "rgba(255,255,255,0.4)" : "rgba(28,25,23,0.48)",
 					barWidth: 10,
-					barBg: dark ? "rgba(255,255,255,0.22)" : "rgba(28,25,23,0.2)",
-					barShadow: "none",
+					barBg: stageDark ? "rgba(255,255,255,0.22)" : "rgba(28,25,23,0.2)",
 				};
 	};
 
 	return (
 		<div
-			className={`river-stage relative h-dvh w-screen overflow-hidden transition-opacity duration-700 ${
+			className={`river-stage river-flow relative h-dvh w-screen overflow-hidden transition-opacity duration-700 ${
 				entered ? "opacity-100" : "opacity-0"
-			} ${igniting ? "river-igniting" : ""} ${dark ? "river-stage-dark" : "river-stage-light"}`}
-			style={{ background: stageBg }}
+			} ${igniting ? "river-igniting" : ""} ${stageDark ? "river-stage-dark" : "river-stage-light"} ${
+				mode === "ascii" ? "river-mode-ascii" : "river-mode-pixel"
+			}`}
+			data-tone={stageDark ? "dark" : "auto"}
+			style={{ background: stageDark ? "#06121d" : "#f4efe3" }}
 		>
 			<canvas ref={canvasRef} className="absolute inset-0" />
-
 			<div className="river-vignette pointer-events-none absolute inset-0 z-[5]" />
 			<div className="river-grain pointer-events-none absolute inset-0 z-[6] opacity-[0.08]" />
 
-			{/* top */}
 			<div className={`transition-opacity duration-700 ${entered ? "opacity-100" : "opacity-0"}`}>
 				<SiteNav
 					active="river"
 					actions={
 						<span className="site-nav-tools" data-river-ui>
 							<span className="site-nav-tools-readout">{zoomHud}</span>
+							<i aria-hidden="true" />
+							<button type="button" data-river-ui onClick={toggleMode} title="切换渲染 M">
+								{mode === "ascii" ? "字符" : "像素"}
+							</button>
 							<i aria-hidden="true" />
 							<button
 								type="button"
@@ -654,21 +592,11 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 								Aa
 							</button>
 							<i aria-hidden="true" />
-							<button
-								type="button"
-								data-river-ui
-								onClick={() => fitAllRef.current()}
-								title="全部 1"
-							>
+							<button type="button" data-river-ui onClick={() => fitAll()} title="全部 1">
 								全部
 							</button>
 							<i aria-hidden="true" />
-							<button
-								type="button"
-								data-river-ui
-								onClick={() => fitYearRef.current()}
-								title="年份 2"
-							>
+							<button type="button" data-river-ui onClick={() => fitYear()} title="年份 2">
 								年
 							</button>
 						</span>
@@ -676,10 +604,18 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 				/>
 			</div>
 
-			{/* year rail */}
+			{loadError && (
+				<div className="river-error" role="alert">
+					<p>河面底图没有加载出来。</p>
+					<button type="button" onClick={() => window.location.reload()}>
+						重新加载
+					</button>
+				</div>
+			)}
+
 			<div
 				data-river-ui
-				className={`year-rail absolute right-5 top-1/2 z-20 hidden -translate-y-1/2 flex-col items-end gap-4 md:flex transition-all duration-700 ${
+				className={`year-rail absolute right-5 top-1/2 z-20 hidden -translate-y-1/2 flex-col items-end gap-4 transition-all duration-700 md:flex ${
 					entered ? "translate-x-0 opacity-100" : "translate-x-3 opacity-0"
 				}`}
 			>
@@ -691,18 +627,14 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 						<button
 							key={y}
 							type="button"
-							onClick={() => jumpToYear(y)}
-							className={`year-rail-item group relative flex items-center gap-2 font-mono text-[12px] tracking-[0.28em] ${focusClass}`}
+							onClick={() => fitYear(y)}
+							className={`year-rail-item group relative flex items-center gap-2 font-mono text-[12px] tracking-[0.22em] ${focusClass}`}
 							style={{ color: s.color }}
 						>
 							<span
 								data-bar
 								className="inline-block h-px transition-all duration-300"
-								style={{
-									width: s.barWidth,
-									background: s.barBg,
-									boxShadow: s.barShadow,
-								}}
+								style={{ width: s.barWidth, background: s.barBg }}
 							/>
 							<span data-label>{y}</span>
 						</button>
@@ -710,7 +642,6 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 				})}
 			</div>
 
-			{/* note card */}
 			{nearestPost && (
 				<div
 					data-river-ui
@@ -737,7 +668,6 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 				</div>
 			)}
 
-			{/* bottom timeline */}
 			<div
 				data-river-ui
 				className={`river-timeline absolute inset-x-0 bottom-0 z-20 px-6 pb-5 transition-all duration-700 ${
@@ -752,7 +682,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 					/>
 					{yearMarks.map((m) => {
 						const left = ((m.index + 0.5) / Math.max(posts.length, 1)) * 100;
-						const c = hexOf(adaptTheme(YEAR_THEME[m.year] ?? FALLBACK, dark).lit);
+						const c = hexOf(adaptTheme(YEAR_THEME[m.year] ?? FALLBACK, stageDark).lit);
 						return (
 							<div
 								key={m.year}
@@ -764,13 +694,15 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 					})}
 					{posts.map((post, i) => {
 						const left = ((i + 0.5) / Math.max(posts.length, 1)) * 100;
-						const c = hexOf(adaptTheme(YEAR_THEME[yearOf(post.created)] ?? FALLBACK, dark).lit);
+						const c = hexOf(
+							adaptTheme(YEAR_THEME[yearOf(post.created)] ?? FALLBACK, stageDark).lit,
+						);
 						return (
 							<button
 								key={post.slug}
 								type="button"
 								title={post.title}
-								onClick={() => jumpTo(i)}
+								onClick={() => selectIndex(i)}
 								data-on={i === nearestIndex}
 								className="river-timeline-dot"
 								style={{ left: `${left}%`, "--dot": c } as CSSProperties}
@@ -782,10 +714,10 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 			</div>
 
 			<div
-				className={`pointer-events-none absolute inset-0 z-30 transition-opacity duration-700 ${
+				className={`pointer-events-none absolute inset-0 z-30 transition-opacity duration-500 ${
 					igniting ? "opacity-100" : "opacity-0"
 				}`}
-				style={{ background: dark ? litHex : "#f4ebe0" }}
+				style={{ background: stageDark ? litHex : "#f4ebe0" }}
 			/>
 
 			{posts.map((post, i) => (
