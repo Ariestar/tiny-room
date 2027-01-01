@@ -268,6 +268,55 @@ function buildPixel(image: HTMLImageElement, dark: boolean) {
 	return canvas;
 }
 
+/** Downsample a transparent cutout into a dithered, limited-palette pixel sprite. */
+export function pixelateImage(source: HTMLImageElement, width: number, dark: boolean) {
+	const height = Math.max(4, Math.round((width * source.height) / source.width));
+	const canvas = document.createElement("canvas");
+	canvas.width = width;
+	canvas.height = height;
+	const ctx = canvas.getContext("2d", { willReadFrequently: true });
+	if (!ctx) return canvas;
+	ctx.imageSmoothingEnabled = true;
+	ctx.imageSmoothingQuality = "high";
+	ctx.drawImage(source, 0, 0, width, height);
+	const image = ctx.getImageData(0, 0, width, height);
+	const palette = dark ? pixelNightRgb : pixelDayRgb;
+	const strength = 24;
+	for (let y = 0; y < height; y++) {
+		for (let x = 0; x < width; x++) {
+			const i = (y * width + x) * 4;
+			if (image.data[i + 3] < 112) {
+				image.data[i + 3] = 0;
+				continue;
+			}
+			const d = (bayer(x, y) - 0.5) * strength;
+			const r = Math.max(0, Math.min(255, image.data[i] + d));
+			const g = Math.max(0, Math.min(255, image.data[i + 1] + d));
+			const b = Math.max(0, Math.min(255, image.data[i + 2] + d));
+			let best = 0;
+			let bestD = Infinity;
+			for (let k = 0; k < palette.length; k++) {
+				const p = palette[k];
+				const dr = r - p[0];
+				const dg = g - p[1];
+				const db = b - p[2];
+				const dist = dr * dr * 0.9 + dg * dg * 1.15 + db * db;
+				if (dist < bestD) {
+					bestD = dist;
+					best = k;
+				}
+			}
+			const c = palette[best];
+			image.data[i] = c[0];
+			image.data[i + 1] = c[1];
+			image.data[i + 2] = c[2];
+			image.data[i + 3] = 255;
+		}
+	}
+	ctx.putImageData(image, 0, 0);
+	return canvas;
+}
+
 export function getSceneCanvas(image: HTMLImageElement, dark: boolean, mode: RenderMode) {
 	const key = `${mode}-${dark ? "dark" : "light"}`;
 	const cached = sceneCache.get(key);
