@@ -38,11 +38,10 @@ function clamp(v: number, lo: number, hi: number) {
 	return Math.max(lo, Math.min(hi, v));
 }
 
-const CENTER_DEPTH = 0.62;
-const FUTURE_RATE = 0.27;
-const PAST_SPAN = 5.2;
-const FUTURE_LIMIT = 9.5;
-const LANES = [-0.62, 0.28, -0.08, 0.62, -0.34, 0.12];
+const CENTER_DEPTH = 0.64;
+const DEPTH_STEP = 0.3;
+const MAX_DEPTH = 0.9;
+const BOAT_BASE_HEADING = Math.atan2(-0.31, -1);
 
 interface BoatCommand {
 	t: number;
@@ -50,7 +49,7 @@ interface BoatCommand {
 	v: number;
 	accent: string;
 	selected: boolean;
-	ambient: boolean;
+	skiff: boolean;
 	phase: number;
 	index: number;
 }
@@ -65,18 +64,19 @@ function cyclicDelta(index: number, cursor: number, count: number) {
 	return d;
 }
 
-/** Equal time steps compress toward the upstream horizon and spread toward the viewer. */
+/** Three depth slots at most: foreground, middle distance and the upstream approach. */
 function depthForDelta(d: number) {
-	if (d >= 0) return CENTER_DEPTH * Math.exp(-FUTURE_RATE * d);
-	const m = -d;
-	return CENTER_DEPTH + (1 - CENTER_DEPTH) * Math.min(m / PAST_SPAN, 1.25) ** 1.35;
+	return CENTER_DEPTH - DEPTH_STEP * d;
 }
 
-function boatUV(index: number, t: number) {
+function laneAtDelta(d: number) {
+	return 0.38 * Math.cos(Math.PI * (d - 1));
+}
+
+function boatUV(t: number, lane: number) {
 	const p = riverPoint(t);
 	const width = 0.022 + t * 0.095;
-	const lat = LANES[index % LANES.length];
-	return { u: p.u + p.nu * width * lat, v: p.v + p.nv * width * lat };
+	return { u: p.u + p.nu * width * lane, v: p.v + p.nv * width * lane };
 }
 
 function laneUV(t: number, lat: number) {
@@ -87,29 +87,52 @@ function laneUV(t: number, lat: number) {
 
 const boatSpriteCache = new Map<string, HTMLCanvasElement>();
 
-function boatWidth(t: number, ambient: boolean) {
-	const base = ambient ? 20 : 22;
-	const extra = ambient ? 52 : 54;
-	return Math.round((base + Math.max(0, Math.min(1, t)) ** 1.25 * extra) / 2) * 2;
+/** Width follows the perspective slope measured from the two original boats in the photo. */
+function perspectiveBoatWidth(
+	view: ReturnType<typeof getViewRect>,
+	W: number,
+	H: number,
+	y: number,
+) {
+	const v = view.v0 + (y / H) * view.vh;
+	const surfaceWidth = W / view.vw;
+	return Math.round(Math.max(72, 0.467 * (v - 0.396) * surfaceWidth) / 2) * 2;
 }
 
-function getBoatSprite(assets: BoatAssets, ambient: boolean, width: number) {
-	const key = `${ambient ? "skiff" : "launch"}-${width}`;
+function boatTurn(t: number, view: ReturnType<typeof getViewRect>, W: number, H: number) {
+	const p0 = riverPoint(Math.max(0, t - 0.008));
+	const p1 = riverPoint(Math.min(1, t + 0.008));
+	const a = projectPoint(p0.u, p0.v, view, W, H);
+	const b = projectPoint(p1.u, p1.v, view, W, H);
+	let turn = Math.atan2(b.y - a.y, b.x - a.x) - BOAT_BASE_HEADING;
+	while (turn > Math.PI) turn -= Math.PI * 2;
+	while (turn < -Math.PI) turn += Math.PI * 2;
+	return Math.round(turn * 25) / 25;
+}
+
+function getBoatSprite(assets: BoatAssets, skiff: boolean, width: number, turn: number) {
+	const key = `${skiff ? "skiff" : "launch"}-${width}-${Math.round(turn * 25)}`;
 	const cached = boatSpriteCache.get(key);
 	if (cached) return cached;
-	const source = ambient ? assets.skiff : assets.launch;
-	const height = Math.max(6, Math.round((width * source.height) / source.width));
+	const source = skiff ? assets.skiff : assets.launch;
+	const ratio = source.height / source.width;
+	const cos = Math.cos(Math.abs(turn));
+	const sin = Math.sin(Math.abs(turn));
+	const boxW = cos + ratio * sin;
+	const boxH = sin + ratio * cos;
 	const canvas = document.createElement("canvas");
 	canvas.width = width;
-	canvas.height = height;
+	canvas.height = Math.max(8, Math.round((width * boxH) / boxW));
 	const g = canvas.getContext("2d");
 	if (g) {
 		g.imageSmoothingEnabled = true;
 		g.imageSmoothingQuality = "high";
-		// Source cutouts face right; the stream flows toward the left foreground.
-		g.translate(width, 0);
+		const drawW = width / boxW;
+		const drawH = drawW * ratio;
+		g.translate(canvas.width / 2, canvas.height / 2);
+		g.rotate(turn);
 		g.scale(-1, 1);
-		g.drawImage(source, 0, 0, width, height);
+		g.drawImage(source, -drawW / 2, -drawH / 2, drawW, drawH);
 	}
 	boatSpriteCache.set(key, canvas);
 	return canvas;
@@ -127,10 +150,13 @@ function drawBoat(
 	H: number,
 	boats: BoatAssets,
 ) {
-	const width = boatWidth(cmd.t, cmd.ambient);
-	const sprite = getBoatSprite(boats, cmd.ambient, width);
-	const unit = Math.max(1, Math.round(width / 26));
-	const bob = Math.round(Math.sin(time * 2.1 + cmd.phase) * (width > 40 ? 1.6 : 0.8));
+	const width = perspectiveBoatWidth(view, W, H, y);
+	const turn = boatTurn(cmd.t, view, W, H);
+	const sprite = getBoatSprite(boats, cmd.skiff, width, turn);
+	const unit = Math.max(1, Math.round(width / 72));
+	const bob = Math.round(
+		Math.sin(time * 1.9 + cmd.phase) * (width > 170 ? 2.4 : width > 110 ? 1.6 : 0.8),
+	);
 	const px = Math.round(x);
 	const py = Math.round(y + bob);
 	const w = sprite.width;
@@ -144,44 +170,43 @@ function drawBoat(
 	const ux = -dx / len;
 	const uy = -dy / len;
 	for (let k = 0; k < 3; k++) {
-		const dist = w * 0.42 + unit * (3 + k * 3);
-		const wx = Math.round(px + ux * dist + (k % 2 === 0 ? -unit : unit));
-		const wy = Math.round(py + uy * dist + unit * (1.2 + k * 0.35));
-		ctx.globalAlpha = 0.55 - k * 0.14;
+		const dist = w * 0.34 + unit * (8 + k * 8);
+		const wx = Math.round(px + ux * dist + (k % 2 === 0 ? -unit * 2 : unit * 2));
+		const wy = Math.round(py + uy * dist + unit * (3 + k));
+		ctx.globalAlpha = 0.55 - k * 0.15;
 		ctx.fillStyle = stageDark ? "#c7e6db" : "#fff9df";
-		ctx.fillRect(wx, wy, unit * Math.max(1, 3 - k), Math.max(1, Math.round(unit * 0.55)));
+		ctx.fillRect(wx, wy, unit * Math.max(2, 5 - k * 2), Math.max(1, Math.round(unit * 0.75)));
 	}
 	ctx.globalAlpha = 1;
 
-	const waterline = py + Math.round(h * 0.08);
-	ctx.globalAlpha = stageDark ? 0.36 : 0.2;
+	const waterline = py + Math.round(h * 0.26);
+	ctx.globalAlpha = stageDark ? 0.4 : 0.24;
 	ctx.fillStyle = stageDark ? "#02080f" : "#26343b";
-	ctx.fillRect(Math.round(px - w * 0.34), waterline, Math.round(w * 0.68), unit);
+	ctx.fillRect(Math.round(px - w * 0.28), waterline, Math.round(w * 0.56), Math.max(1, unit));
 	ctx.globalAlpha = 0.2 + 0.16 * Math.sin(time * 2.6 + cmd.phase);
 	ctx.fillStyle = cmd.accent;
-	for (let k = 0; k < 3; k++) {
-		const rw = unit * (3 - k);
+	for (let k = 0; k < 4; k++) {
+		const rw = unit * (5 - k);
 		ctx.fillRect(
 			Math.round(px - rw / 2 + Math.sin(time * 2 + k + cmd.phase) * unit),
-			waterline + unit * (1.2 + k * 1.1),
-			Math.max(1, rw),
-			Math.max(1, Math.round(unit * 0.55)),
+			waterline + unit * (1.5 + k * 1.2),
+			Math.max(2, rw),
+			Math.max(1, Math.round(unit * 0.75)),
 		);
 	}
 	ctx.globalAlpha = 1;
 
-	const top = py - h + Math.round(h * 0.09);
 	ctx.imageSmoothingEnabled = false;
-	ctx.drawImage(sprite, px - Math.round(w / 2), top);
+	ctx.drawImage(sprite, px - Math.round(w / 2), py - Math.round(h / 2));
 
 	if (cmd.selected) {
 		const pulse = 0.55 + 0.45 * Math.sin(time * 2.6 + cmd.phase);
 		ctx.fillStyle = cmd.accent;
 		for (let d = 0; d < 14; d++) {
 			const angle = (d / 14) * Math.PI * 2;
-			const rx = w * (0.64 + (d % 2) * 0.08);
-			const ry = h * (0.58 + (d % 2) * 0.1);
-			ctx.globalAlpha = 0.32 + pulse * 0.42;
+			const rx = w * (0.56 + (d % 2) * 0.06);
+			const ry = h * (0.56 + (d % 2) * 0.06);
+			ctx.globalAlpha = 0.3 + pulse * 0.42;
 			ctx.fillRect(
 				Math.round(px + Math.cos(angle) * rx),
 				Math.round(py + Math.sin(angle) * ry),
@@ -331,7 +356,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 				focusTimer.current = setTimeout(() => setFocusYear(null), FOCUS_DURATION);
 			}
 			if (camTarget.current.zoom > 1.05) {
-				const p = boatUV(i, CENTER_DEPTH);
+				const p = boatUV(CENTER_DEPTH, laneAtDelta(0));
 				camTarget.current = { ...camTarget.current, x: p.u, y: p.v };
 			}
 		},
@@ -362,7 +387,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 				if (yearOf(posts[i].created) === y) hi = i;
 			}
 			if (hi < 0) return;
-			const p = boatUV(hi, CENTER_DEPTH);
+			const p = boatUV(CENTER_DEPTH, laneAtDelta(0));
 			camTarget.current = { x: p.u, y: p.v, zoom: 1.45 };
 			selectIndex(hi);
 		},
@@ -395,14 +420,6 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 		const noteAccents = posts.map((post) =>
 			hexOf(adaptTheme(YEAR_THEME[yearOf(post.created)] ?? FALLBACK, stageDark).lit),
 		);
-		const ambientAccent = stageDark ? "#ffd58c" : "#c84b32";
-		const ambientLanes = [-0.95, 0.25, 0.72, -0.32, 1.0, -0.64, 0.05, 0.48];
-		const ambient = Array.from({ length: 8 }, (_, i) => ({
-			offset: i / 8,
-			speed: 0.018 + ((i * 7) % 5) * 0.004,
-			lat: ambientLanes[i],
-			phase: i * 1.37,
-		}));
 		const motes = Array.from({ length: 28 }, (_, i) => ({
 			t: (i * 0.618 + 0.11) % 1,
 			lat: (((i * 37) % 19) / 19 - 0.5) * 1.45,
@@ -500,33 +517,18 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 			}
 
 			commands.length = 0;
-			for (const a of ambient) {
-				const t = (a.offset + time * a.speed) % 1;
-				const uv = laneUV(t, a.lat);
-				commands.push({
-					t,
-					u: uv.u,
-					v: uv.v,
-					accent: ambientAccent,
-					selected: false,
-					ambient: true,
-					phase: a.phase,
-					index: -1,
-				});
-			}
 			for (let i = 0; i < N; i++) {
 				const d = cyclicDelta(i, cursorCur.current, N);
-				if (d > FUTURE_LIMIT || d < -5.9) continue;
 				const t = depthForDelta(d);
-				if (t < 0 || t > 1.02) continue;
-				const uv = boatUV(i, t);
+				if (t <= 0.005 || t > MAX_DEPTH) continue;
+				const uv = boatUV(t, laneAtDelta(d));
 				commands.push({
 					t,
 					u: uv.u,
 					v: uv.v,
 					accent: noteAccents[i],
 					selected: i === selectedRef.current,
-					ambient: false,
+					skiff: i % 3 === 1,
 					phase: i * 0.83,
 					index: i,
 				});
@@ -544,15 +546,15 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 				if (!el) continue;
 				const d = cyclicDelta(i, cursorCur.current, N);
 				const t = depthForDelta(d);
-				const active = !(d > FUTURE_LIMIT || d < -5.9 || t < 0 || t > 1.02);
-				if (!active) {
+				if (t <= 0.005 || t > MAX_DEPTH) {
 					el.style.opacity = "0";
 					el.style.pointerEvents = "none";
 					continue;
 				}
-				const uv = boatUV(i, t);
+				const uv = boatUV(t, laneAtDelta(d));
 				const s = projectPoint(uv.u, uv.v, view, W, H);
-				const size = clamp(boatWidth(t, false) + 14, 34, 84);
+				const display = perspectiveBoatWidth(view, W, H, s.y);
+				const size = clamp(Math.round(display * 0.68), 44, 240);
 				el.style.width = `${size}px`;
 				el.style.height = `${size}px`;
 				el.style.zIndex = i === selectedRef.current ? "12" : "10";

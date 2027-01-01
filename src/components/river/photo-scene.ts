@@ -313,14 +313,14 @@ export function projectPoint(
 
 /** The route of 28 note lights through the canal in the source photograph. */
 const RIVER_PATH: [number, number][] = [
-	[0.675, 0.535],
-	[0.705, 0.575],
-	[0.72, 0.635],
-	[0.685, 0.7],
-	[0.62, 0.765],
-	[0.535, 0.815],
-	[0.45, 0.86],
-	[0.36, 0.895],
+	[0.735, 0.545],
+	[0.695, 0.59],
+	[0.655, 0.64],
+	[0.615, 0.695],
+	[0.57, 0.75],
+	[0.52, 0.8],
+	[0.46, 0.85],
+	[0.39, 0.89],
 ];
 
 export function riverPoint(t: number): { u: number; v: number; nu: number; nv: number } {
