@@ -56,6 +56,13 @@ button{cursor:pointer}
 pre,code{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:12.5px}
 pre{overflow:auto;line-height:1.6}
 svg{display:block;max-width:100%;height:auto}
+*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--ink-3) 45%,transparent) transparent}
+@supports selector(::-webkit-scrollbar){*{scrollbar-width:auto;scrollbar-color:auto}}
+*::-webkit-scrollbar{width:8px;height:8px}
+*::-webkit-scrollbar-track{background:transparent}
+*::-webkit-scrollbar-button{display:none;width:0;height:0}
+*::-webkit-scrollbar-thumb{border:2px solid transparent;border-radius:999px;background:color-mix(in srgb,var(--ink-3) 45%,transparent);background-clip:content-box}
+*::-webkit-scrollbar-thumb:hover{background:var(--ember);background-clip:content-box}
 ::selection{background:color-mix(in srgb,var(--ember) 24%,transparent)}
 </style>
 </head>

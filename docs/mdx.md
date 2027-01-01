@@ -80,3 +80,4 @@ flowchart LR
 - `figcaption` 使用 mono 11.5px 的 `--ink-3`，居中小字
 - 主题颜色全部走 `--page` / `--panel` / `--ink*` / `--ember` / `--hairline`
 - 交互控件保留键盘焦点样式；缩放过渡在 `prefers-reduced-motion` 下关闭
+- 表格超出容器宽度时可横向滚动（触摸 / 鼠标按住拖动 / 滚动条 / 聚焦后用方向键），两端渐隐提示；全站滚动条统一为细圆角 token 色（Firefox 走 `scrollbar-width: thin`，Chromium/Safari 走自定义 `::-webkit-scrollbar`）
