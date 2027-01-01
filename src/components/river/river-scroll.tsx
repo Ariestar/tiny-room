@@ -7,9 +7,11 @@ import { SiteNav } from "@/components/ui/site-nav";
 import { adaptTheme, FALLBACK, hexOf, monthDay, YEAR_THEME, yearOf } from "@/lib/river/theme";
 import { ArticleNode } from "./article-node";
 import {
+	type BoatAssets,
 	type Camera,
 	getSceneCanvas,
 	getViewRect,
+	loadBoatImages,
 	loadRiverImage,
 	projectPoint,
 	type RenderMode,
@@ -83,54 +85,33 @@ function laneUV(t: number, lat: number) {
 	return { u: p.u + p.nu * width * lat, v: p.v + p.nv * width * lat };
 }
 
-function boatScale(t: number) {
-	return t < 0.23 ? 1 : t < 0.55 ? 2 : t < 0.83 ? 3 : 4;
-}
-
-const BOAT_ROWS = [
-	"........KK........",
-	".......KGGK.......",
-	".......KLLK.......",
-	"........KK........",
-	"...KKKKKKKKKKKK...",
-	"..KCCCCCCCCCCCCK..",
-	"..KSSSSSSSSSSSSK..",
-	".KKKKKKKKKKKKKKKK.",
-	"KHHHHHHHHHHHHHHWWK",
-	".KKQWWWWWWWWWWQKK.",
-	"...KKKKKKKKKKKK...",
-];
 const boatSpriteCache = new Map<string, HTMLCanvasElement>();
 
-function getBoatSprite(accent: string) {
-	const cached = boatSpriteCache.get(accent);
+function boatWidth(t: number, ambient: boolean) {
+	const base = ambient ? 20 : 22;
+	const extra = ambient ? 52 : 54;
+	return Math.round((base + Math.max(0, Math.min(1, t)) ** 1.25 * extra) / 2) * 2;
+}
+
+function getBoatSprite(assets: BoatAssets, ambient: boolean, width: number) {
+	const key = `${ambient ? "skiff" : "launch"}-${width}`;
+	const cached = boatSpriteCache.get(key);
 	if (cached) return cached;
-	const colors: Record<string, string> = {
-		K: "#08131e",
-		G: "#fff7df",
-		L: accent,
-		C: "#ffe7a9",
-		S: "#d29b5f",
-		H: "#d9965e",
-		W: "#a35f3e",
-		Q: "#66373a",
-	};
+	const source = ambient ? assets.skiff : assets.launch;
+	const height = Math.max(6, Math.round((width * source.height) / source.width));
 	const canvas = document.createElement("canvas");
-	canvas.width = 18;
-	canvas.height = BOAT_ROWS.length;
+	canvas.width = width;
+	canvas.height = height;
 	const g = canvas.getContext("2d");
 	if (g) {
-		for (let y = 0; y < BOAT_ROWS.length; y++) {
-			const row = BOAT_ROWS[y];
-			for (let x = 0; x < row.length; x++) {
-				const ch = row[x];
-				if (ch === ".") continue;
-				g.fillStyle = colors[ch] ?? colors.K;
-				g.fillRect(x, y, 1, 1);
-			}
-		}
+		g.imageSmoothingEnabled = true;
+		g.imageSmoothingQuality = "high";
+		// Source cutouts face right; the stream flows toward the left foreground.
+		g.translate(width, 0);
+		g.scale(-1, 1);
+		g.drawImage(source, 0, 0, width, height);
 	}
-	boatSpriteCache.set(accent, canvas);
+	boatSpriteCache.set(key, canvas);
 	return canvas;
 }
 
@@ -144,16 +125,17 @@ function drawBoat(
 	view: ReturnType<typeof getViewRect>,
 	W: number,
 	H: number,
+	boats: BoatAssets,
 ) {
-	const scale = boatScale(cmd.t);
-	const sprite = getBoatSprite(cmd.accent);
-	const bob = Math.round(Math.sin(time * 2.1 + cmd.phase) * (scale > 2 ? 1.4 : 0.6));
+	const width = boatWidth(cmd.t, cmd.ambient);
+	const sprite = getBoatSprite(boats, cmd.ambient, width);
+	const unit = Math.max(1, Math.round(width / 26));
+	const bob = Math.round(Math.sin(time * 2.1 + cmd.phase) * (width > 40 ? 1.6 : 0.8));
 	const px = Math.round(x);
 	const py = Math.round(y + bob);
-	const w = sprite.width * scale;
-	const h = sprite.height * scale;
+	const w = sprite.width;
+	const h = sprite.height;
 
-	// Wake drifts upstream behind the hull.
 	const ahead = riverPoint(Math.min(1, cmd.t + 0.008));
 	const sp = projectPoint(ahead.u, ahead.v, view, W, H);
 	const dx = sp.x - x;
@@ -162,49 +144,49 @@ function drawBoat(
 	const ux = -dx / len;
 	const uy = -dy / len;
 	for (let k = 0; k < 3; k++) {
-		const dist = w * 0.42 + scale * (3 + k * 3);
-		const wx = Math.round(px + ux * dist + (k % 2 === 0 ? -scale : scale));
-		const wy = Math.round(py + uy * dist + scale * (1.4 + k * 0.4));
+		const dist = w * 0.42 + unit * (3 + k * 3);
+		const wx = Math.round(px + ux * dist + (k % 2 === 0 ? -unit : unit));
+		const wy = Math.round(py + uy * dist + unit * (1.2 + k * 0.35));
 		ctx.globalAlpha = 0.55 - k * 0.14;
 		ctx.fillStyle = stageDark ? "#c7e6db" : "#fff9df";
-		ctx.fillRect(wx, wy, scale * Math.max(1, 3 - k), Math.max(1, Math.round(scale * 0.55)));
+		ctx.fillRect(wx, wy, unit * Math.max(1, 3 - k), Math.max(1, Math.round(unit * 0.55)));
 	}
 	ctx.globalAlpha = 1;
 
-	// Soft hull shadow and a broken lantern reflection on the water.
-	ctx.globalAlpha = stageDark ? 0.34 : 0.22;
+	const waterline = py + Math.round(h * 0.08);
+	ctx.globalAlpha = stageDark ? 0.36 : 0.2;
 	ctx.fillStyle = stageDark ? "#02080f" : "#26343b";
-	ctx.fillRect(Math.round(px - w * 0.36), py + scale * 2, Math.round(w * 0.72), scale);
-	ctx.globalAlpha = 0.22 + 0.16 * Math.sin(time * 2.6 + cmd.phase);
+	ctx.fillRect(Math.round(px - w * 0.34), waterline, Math.round(w * 0.68), unit);
+	ctx.globalAlpha = 0.2 + 0.16 * Math.sin(time * 2.6 + cmd.phase);
 	ctx.fillStyle = cmd.accent;
 	for (let k = 0; k < 3; k++) {
-		const rw = scale * (2 - k);
+		const rw = unit * (3 - k);
 		ctx.fillRect(
-			Math.round(px - rw / 2 + Math.sin(time * 2 + k + cmd.phase) * scale),
-			py + scale * (3 + k * 1.4),
-			Math.max(1, Math.round(rw)),
-			Math.max(1, Math.round(scale * 0.65)),
+			Math.round(px - rw / 2 + Math.sin(time * 2 + k + cmd.phase) * unit),
+			waterline + unit * (1.2 + k * 1.1),
+			Math.max(1, rw),
+			Math.max(1, Math.round(unit * 0.55)),
 		);
 	}
 	ctx.globalAlpha = 1;
 
-	const top = py - Math.round(h * 0.74);
+	const top = py - h + Math.round(h * 0.09);
 	ctx.imageSmoothingEnabled = false;
-	ctx.drawImage(sprite, px - Math.round(w / 2), top, w, h);
+	ctx.drawImage(sprite, px - Math.round(w / 2), top);
 
 	if (cmd.selected) {
 		const pulse = 0.55 + 0.45 * Math.sin(time * 2.6 + cmd.phase);
 		ctx.fillStyle = cmd.accent;
-		for (let d = 0; d < 12; d++) {
-			const angle = (d / 12) * Math.PI * 2;
-			const rx = w * (0.68 + (d % 2) * 0.08);
-			const ry = h * (0.62 + (d % 2) * 0.09);
-			ctx.globalAlpha = 0.35 + pulse * 0.45;
+		for (let d = 0; d < 14; d++) {
+			const angle = (d / 14) * Math.PI * 2;
+			const rx = w * (0.64 + (d % 2) * 0.08);
+			const ry = h * (0.58 + (d % 2) * 0.1);
+			ctx.globalAlpha = 0.32 + pulse * 0.42;
 			ctx.fillRect(
 				Math.round(px + Math.cos(angle) * rx),
 				Math.round(py + Math.sin(angle) * ry),
-				scale >= 3 ? 3 : 2,
-				scale >= 3 ? 3 : 2,
+				Math.max(2, unit),
+				Math.max(2, unit),
 			);
 		}
 		ctx.globalAlpha = 1;
@@ -242,6 +224,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 	const focusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	const [image, setImage] = useState<HTMLImageElement | null>(null);
+	const [boats, setBoats] = useState<BoatAssets | null>(null);
 	const [loadError, setLoadError] = useState(false);
 	const [mode, setMode] = useState<RenderMode>("ascii");
 	const [entered, setEntered] = useState(false);
@@ -303,6 +286,13 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 		loadRiverImage()
 			.then((img) => {
 				if (alive) setImage(img);
+			})
+			.catch(() => {
+				if (alive) setLoadError(true);
+			});
+		loadBoatImages()
+			.then((assets) => {
+				if (alive) setBoats(assets);
 			})
 			.catch(() => {
 				if (alive) setLoadError(true);
@@ -394,7 +384,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 	useEffect(() => {
 		const canvas = canvasRef.current;
 		const img = image;
-		if (!canvas || !img) return;
+		if (!canvas || !img || !boats) return;
 		const ctx = canvas.getContext("2d", { alpha: false });
 		if (!ctx) return;
 
@@ -545,7 +535,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 			for (const cmd of commands) {
 				const s = projectPoint(cmd.u, cmd.v, view, W, H);
 				if (!s.visible) continue;
-				drawBoat(ctx, cmd, s.x, s.y, time, stageDark, view, W, H);
+				drawBoat(ctx, cmd, s.x, s.y, time, stageDark, view, W, H, boats);
 			}
 
 			const nodes = nodeRefs.current;
@@ -562,7 +552,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 				}
 				const uv = boatUV(i, t);
 				const s = projectPoint(uv.u, uv.v, view, W, H);
-				const size = clamp(boatScale(t) * 16 + 12, 32, 68);
+				const size = clamp(boatWidth(t, false) + 14, 34, 84);
 				el.style.width = `${size}px`;
 				el.style.height = `${size}px`;
 				el.style.zIndex = i === selectedRef.current ? "12" : "10";
@@ -688,6 +678,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 		stageDark,
 		fitAll,
 		fitYear,
+		boats,
 		hotkeys?.open,
 		image,
 		mode,

@@ -94,6 +94,12 @@ const PIXEL_NIGHT = [
 
 const sceneCache = new Map<string, HTMLCanvasElement>();
 let imagePromise: Promise<HTMLImageElement> | null = null;
+let boatPromise: Promise<BoatAssets> | null = null;
+
+export interface BoatAssets {
+	launch: HTMLImageElement;
+	skiff: HTMLImageElement;
+}
 
 function hexToRgb(hex: string): [number, number, number] {
 	const n = Number.parseInt(hex.slice(1), 16);
@@ -140,6 +146,25 @@ export function loadRiverImage() {
 		img.src = SOURCE;
 	});
 	return imagePromise;
+}
+
+function loadImage(src: string, error: string) {
+	return new Promise<HTMLImageElement>((resolve, reject) => {
+		const img = new Image();
+		img.decoding = "async";
+		img.onload = () => resolve(img);
+		img.onerror = () => reject(new Error(error));
+		img.src = src;
+	});
+}
+
+export function loadBoatImages() {
+	if (boatPromise) return boatPromise;
+	boatPromise = Promise.all([
+		loadImage("/images/boats/boat-launch.png", "无法加载主船素材"),
+		loadImage("/images/boats/boat-skiff.png", "无法加载小艇素材"),
+	]).then(([launch, skiff]) => ({ launch, skiff }));
+	return boatPromise;
 }
 
 function buildAscii(image: HTMLImageElement) {
