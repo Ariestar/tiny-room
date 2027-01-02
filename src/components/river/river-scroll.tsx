@@ -43,10 +43,14 @@ function clamp(v: number, lo: number, hi: number) {
 	return Math.max(lo, Math.min(hi, v));
 }
 
-const CENTER_DEPTH = 0.54;
-const DEPTH_STEP = 0.3;
-const MIN_DELTA = -0.8;
-const MAX_DELTA = 1.2;
+const WINDOW_START = -0.8;
+const WINDOW_END = 1.2;
+const FAR_T = 0.04;
+const NEAR_T = 0.96;
+const WINDOW_FADE = 0.16;
+/** Per-boat lanes across the canal; combined with a per-boat drift each boat keeps its own wake. */
+const BOAT_LANES = [-0.42, 0.16, 0.4, -0.18, 0.3, -0.32, 0.02];
+const LANE_DRIFT = 0.07;
 
 interface BoatCommand {
 	t: number;
@@ -70,25 +74,35 @@ function cyclicDelta(index: number, cursor: number, count: number) {
 	return d;
 }
 
-/** Two visible slots at most: selected in mid-distance, the next note ahead in the foreground. */
+/** Positive delta = boat has passed the cursor; increasing cursor moves boats from far end to foreground. */
+function passageDelta(index: number, cursor: number, count: number) {
+	return cyclicDelta(cursor, index, count);
+}
+
 function depthForDelta(d: number) {
-	return CENTER_DEPTH + DEPTH_STEP * d;
+	const k = (d - WINDOW_START) / (WINDOW_END - WINDOW_START);
+	return FAR_T + (NEAR_T - FAR_T) * k;
 }
 
-function laneAtDelta(d: number) {
-	return 0.38 * Math.cos(Math.PI * (d - 1));
+function fadeForDelta(d: number) {
+	return Math.max(0, Math.min(1, (d - WINDOW_START) / WINDOW_FADE, (WINDOW_END - d) / WINDOW_FADE));
 }
 
-function boatUV(t: number, lane: number) {
-	const p = riverPoint(t);
-	const width = 0.022 + t * 0.095;
-	return { u: p.u + p.nu * width * lane, v: p.v + p.nv * width * lane };
+function laneForBoat(index: number, t: number) {
+	const base = BOAT_LANES[((index % BOAT_LANES.length) + BOAT_LANES.length) % BOAT_LANES.length];
+	return base + LANE_DRIFT * Math.sin(t * 6.4 + (index % 5) * 1.39);
 }
 
 function laneUV(t: number, lat: number) {
 	const p = riverPoint(t);
 	const width = 0.022 + t * 0.095;
 	return { u: p.u + p.nu * width * lat, v: p.v + p.nv * width * lat };
+}
+
+function boatPose(index: number, d: number) {
+	const t = depthForDelta(d);
+	const uv = laneUV(t, laneForBoat(index, t));
+	return { t, u: uv.u, v: uv.v };
 }
 
 const boatSpriteCache = new Map<string, HTMLCanvasElement>();
@@ -334,7 +348,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 				focusTimer.current = setTimeout(() => setFocusYear(null), FOCUS_DURATION);
 			}
 			if (camTarget.current.zoom > 1.05) {
-				const p = boatUV(CENTER_DEPTH, laneAtDelta(0));
+				const p = boatPose(index, 0);
 				camTarget.current = { ...camTarget.current, x: p.u, y: p.v };
 			}
 		},
@@ -365,7 +379,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 				if (yearOf(posts[i].created) === y) hi = i;
 			}
 			if (hi < 0) return;
-			const p = boatUV(CENTER_DEPTH, laneAtDelta(0));
+			const p = boatPose(hi, 0);
 			camTarget.current = { x: p.u, y: p.v, zoom: 1.45 };
 			selectIndex(hi);
 		},
@@ -503,19 +517,17 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 
 			commands.length = 0;
 			for (let i = 0; i < N; i++) {
-				const d = cyclicDelta(i, cursorCur.current, N);
-				if (d < MIN_DELTA || d >= MAX_DELTA) continue;
-				const t = depthForDelta(d);
-				const fade = Math.max(0, Math.min(1, (d - MIN_DELTA) / 0.16, (MAX_DELTA - d) / 0.16));
-				const uv = boatUV(t, laneAtDelta(d));
+				const d = passageDelta(i, cursorCur.current, N);
+				if (d < WINDOW_START || d >= WINDOW_END) continue;
+				const pose = boatPose(i, d);
 				commands.push({
-					t,
-					u: uv.u,
-					v: uv.v,
+					t: pose.t,
+					u: pose.u,
+					v: pose.v,
 					accent: noteAccents[i],
 					selected: i === selectedRef.current,
 					kind: BOAT_KINDS[i % BOAT_KINDS.length],
-					alpha: fade,
+					alpha: fadeForDelta(d),
 					phase: i * 0.83,
 					index: i,
 				});
@@ -531,15 +543,14 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 			for (let i = 0; i < N; i++) {
 				const el = nodes[i];
 				if (!el) continue;
-				const d = cyclicDelta(i, cursorCur.current, N);
-				if (d < MIN_DELTA || d >= MAX_DELTA) {
+				const d = passageDelta(i, cursorCur.current, N);
+				if (d < WINDOW_START || d >= WINDOW_END) {
 					el.style.opacity = "0";
 					el.style.pointerEvents = "none";
 					continue;
 				}
-				const t = depthForDelta(d);
-				const fade = Math.max(0, Math.min(1, (d - MIN_DELTA) / 0.16, (MAX_DELTA - d) / 0.16));
-				const uv = boatUV(t, laneAtDelta(d));
+				const fade = fadeForDelta(d);
+				const uv = boatPose(i, d);
 				const s = projectPoint(uv.u, uv.v, view, W, H);
 				const display = perspectiveBoatWidth(view, W, H, s.y);
 				const size = clamp(Math.round(display * 0.68), 44, 240);
