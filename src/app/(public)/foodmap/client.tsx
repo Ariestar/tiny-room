@@ -485,9 +485,14 @@ export function FoodMapClient() {
 
 			<aside className="food-panel" aria-label="味觉索引">
 				<header className="food-panel-head">
-					<h1>味觉图</h1>
+					<h1>
+						味觉图 <em lang="en">Taste Atlas</em>
+					</h1>
+					<p className="food-panel-dek">吃过的地方，和想去的下一顿。</p>
 					{process.env.NODE_ENV !== "production" &&
-						items.some((r) => DEMO_RESTAURANTS.includes(r)) && <p>示例数据</p>}
+						items.some((r) => DEMO_RESTAURANTS.includes(r)) && (
+							<p className="food-demo">示例数据</p>
+						)}
 				</header>
 
 				<div className="food-filters" role="toolbar" aria-label="按状态筛选">
@@ -564,7 +569,7 @@ export function FoodMapClient() {
 
 					{!loading && !error && filtered.length > 0 && (
 						<div className="food-list">
-							{filtered.map((r) => {
+							{filtered.map((r, position) => {
 								const on = r.id === selectedId;
 								const kind = kindOf(r);
 								return (
@@ -575,6 +580,9 @@ export function FoodMapClient() {
 										onClick={() => handleSelect(r.id)}
 										aria-pressed={on}
 									>
+										<span className="food-item-no" aria-hidden="true">
+											{String(position + 1).padStart(2, "0")}
+										</span>
 										<span className="food-item-body">
 											<span className="food-item-head">
 												<span className="food-item-name">{r.name}</span>
@@ -601,8 +609,10 @@ export function FoodMapClient() {
 											</span>
 											{on && (r.description || r.openingHours) && (
 												<span className="food-item-extra">
-													{r.openingHours && <span>营业 · {r.openingHours}</span>}
-													{r.description && <span>{r.description}</span>}
+													{r.openingHours && (
+														<span className="food-hours">营业 · {r.openingHours}</span>
+													)}
+													{r.description && <span className="food-note">{r.description}</span>}
 												</span>
 											)}
 										</span>

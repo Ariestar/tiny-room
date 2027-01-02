@@ -659,9 +659,10 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 			<header className="darkroom-chrome">
 				<div className="darkroom-chrome-row">
 					<div className="darkroom-brand">
-						<span className="darkroom-brand-mark">映</span>
-						<span className="darkroom-brand-sep" />
 						<span className="darkroom-brand-room">暗房</span>
+						<em className="darkroom-brand-mark" lang="en">
+							Darkroom
+						</em>
 					</div>
 
 					<div className={cn("darkroom-title", (developed || currentReady) && "is-shown")}>
@@ -854,6 +855,7 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 						<div>
 							<span>印样</span>
 							<b>{roll.name}</b>
+							<em lang="en">Contact sheet</em>
 						</div>
 						<span className="contact-sheet-meta">{source.length} 张照片</span>
 						<button

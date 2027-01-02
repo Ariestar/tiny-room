@@ -12,6 +12,7 @@ import "@/styles/river.css";
 import "@/styles/studio.css";
 import "@/styles/catalog.css";
 import "@/styles/letterpress.css";
+import "@/styles/rooms.css";
 
 const sans = Inter({
 	variable: "--font-sans",
