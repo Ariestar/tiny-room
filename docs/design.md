@@ -18,7 +18,7 @@
 - 浅色与深色共用同一张索引底版，只按槽位换色：深色每个槽位保持色相角色但压入月光石板 / 青色范围，构图和色块分区完全一致，不再有 Bayer 抖动。
 - 不再区分字符 / 像素模式；画布缓冲宽度固定 192 格，直接逐格采样索引底版写入 `ImageData`，不做带缩放的 `drawImage`，再经 `image-rendering: pixelated` 放大到视口。船、水痕、倒影与水面闪点都落在同一像素网格。
 - 船队共 7 种，按文章下标 `i % 7` 循环；同一时间最多出现 2 只，相邻文章总是不重复：
-  - `boat-launch.png`、`boat-skiff.png`：从原照片抠出的红白敞篷船与白色小艇。
+  - `boat-launch.png`、`boat-skiff.png`：从原照片抠出的红白敞篷船与白色小艇；敞篷船已水平翻转，与其余船统一船头朝右。
   - `boat-narrowboat.png`、`boat-rowboat.png`、`boat-taxi.png`、`boat-rescue.png`、`boat-fishing.png`：来自 [Mint CC0 透明 PNG 船库](https://mint.gg/free-3d-models/png/collection/boats-yachts-vessels) 的窄船、木划艇、水上出租车、救援艇和渔船；裁掉透明边、统一船头朝右并做纵向压缩以贴合原图透视。
   - 所有船与河面共用同一 16 色主调色板，不加墨色描边，靠色块、暗影与水痕从水面分离出来。
 - 底图 `public/images/river-source.jpg` 已用泊松克隆去除原船，作为临时无船背景；如用外部生图模型得到更干净的版本，直接覆盖同名同尺寸图片即可，无需改代码。
