@@ -100,7 +100,7 @@
 }
 
 .post-header {
-	margin-bottom: 40px;
+	margin-bottom: 48px;
 }
 
 .post-meta {
@@ -112,14 +112,17 @@
 	color: var(--ink-3);
 	font-variant-numeric: tabular-nums;
 }
+.post-meta time {
+	font-family: var(--font-mono), monospace;
+}
 
 .post-title {
-	margin: 14px 0 0;
-	font-family: var(--font-sans), "PingFang SC", "Microsoft YaHei", sans-serif;
-	font-size: clamp(1.75rem, 3.2vw, 2rem);
+	margin: 15px 0 0;
+	font-family: var(--font-serif), "Noto Serif SC", serif;
+	font-size: clamp(2.15rem, 4vw, 2.8rem);
 	font-weight: 600;
-	line-height: 1.15;
-	letter-spacing: -0.02em;
+	line-height: 1.27;
+	letter-spacing: -0.035em;
 	color: var(--ink);
 	text-wrap: balance;
 }
@@ -141,6 +144,10 @@
 	color: var(--ink-3);
 }
 
+.post-toc-k,
+.post-toc-link {
+	font-family: var(--font-sans), "PingFang SC", sans-serif;
+}
 .reading-prose {
 	--tw-prose-body: var(--ink);
 	--tw-prose-headings: var(--ink);
@@ -167,6 +174,75 @@
 	overflow-wrap: break-word;
 	word-break: normal;
 	line-break: strict;
+}
+
+.type-proof .reading-prose {
+	font-size: var(--proof-size);
+	line-height: var(--proof-leading);
+}
+.type-proof[data-face="1"] .reading-prose {
+	font-family: var(--font-serif), "Noto Serif SC", serif;
+}
+.type-proof[data-face="2"] .reading-prose {
+	font-family: var(--font-mono), monospace;
+}
+.type-proof[data-grid="true"] .reading-prose :where(p, li) {
+	background:
+		linear-gradient(to top, var(--hairline) 1px, transparent 1px) top left / 100%
+		var(--proof-leading);
+}
+.proof-tools {
+	margin: -22px 0 32px;
+	color: var(--ink-2);
+	font-size: 14px;
+}
+.proof-tools button,
+.proof-tools label,
+.face-options {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 42px;
+}
+.proof-tools button:hover,
+.proof-tools button[aria-pressed="true"],
+.proof-toggle {
+	color: var(--ember);
+}
+.proof-tools button[aria-pressed="true"] {
+	text-decoration: underline;
+	text-underline-offset: 6px;
+}
+#type-settings {
+	padding: 14px 0 4px;
+	margin-top: 8px;
+	border-block: 1px solid var(--hairline-2);
+	font-family: var(--font-sans), sans-serif;
+}
+#type-settings label {
+	display: flex;
+}
+#type-settings label:last-child {
+	margin-top: 4px;
+}
+.face-options {
+	gap: clamp(12px, 4vw, 28px);
+}
+.face-options button:last-child {
+	margin-left: auto;
+}
+.proof-tools input {
+	accent-color: var(--ember);
+}
+.proof-tools input[type="range"] {
+	flex: 1;
+	min-width: 0;
+	margin-inline: 10px;
+}
+.proof-tools output {
+	font:
+		12px var(--font-mono),
+		monospace;
 }
 
 .reading-prose > :where(:first-child) {

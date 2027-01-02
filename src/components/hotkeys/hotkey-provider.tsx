@@ -49,6 +49,7 @@ export function HotkeyProvider({ children }: { children: ReactNode }) {
 	const [open, setOpen] = useState(false);
 	const handlers = useRef(new Map<string, Handler>());
 	const scrollRef = useRef<HTMLDivElement | null>(null);
+	const panel = useRef<HTMLDialogElement>(null);
 	// chord: "g" then second key
 	const chordRef = useRef<string | null>(null);
 	const chordTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -72,7 +73,8 @@ export function HotkeyProvider({ children }: { children: ReactNode }) {
 
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
-			if (isTypingTarget(e.target)) return;
+			if (isTypingTarget(e.target) || (!open && document.querySelector("dialog[open].mailroom")))
+				return;
 
 			// Always allow overlay toggle / close
 			if (e.key === "?" || (e.key === "/" && e.ctrlKey)) {
@@ -99,8 +101,7 @@ export function HotkeyProvider({ children }: { children: ReactNode }) {
 			}
 
 			if (open) {
-				// Panel is up: swallow all other keys so page handlers never see them
-				e.preventDefault();
+				// Block page shortcuts, not native focus and scroll behavior.
 				e.stopImmediatePropagation();
 				return;
 			}
@@ -112,6 +113,7 @@ export function HotkeyProvider({ children }: { children: ReactNode }) {
 				clearChord();
 				const map: Record<string, string> = {
 					h: "/",
+					i: "/index",
 					b: "/blog",
 					f: "/foodmap",
 					a: "/gallery",
@@ -184,7 +186,9 @@ export function HotkeyProvider({ children }: { children: ReactNode }) {
 	// (river wheel/drag, etc.) never see events. Listen on document bubble
 	// so target handlers (buttons, panel scroll) still run first.
 	useEffect(() => {
-		if (!open) return;
+		const dialog = panel.current;
+		if (!open || !dialog) return;
+		dialog.showModal();
 
 		const stopToWindow = (e: Event) => {
 			e.stopPropagation();
@@ -222,6 +226,7 @@ export function HotkeyProvider({ children }: { children: ReactNode }) {
 		}
 
 		return () => {
+			dialog.close();
 			document.removeEventListener("wheel", stopScrollBleed, wheelOpts);
 			document.removeEventListener("touchmove", stopScrollBleed, wheelOpts);
 			document.removeEventListener("pointerdown", stopToWindow);
@@ -257,66 +262,65 @@ export function HotkeyProvider({ children }: { children: ReactNode }) {
 	return (
 		<HotkeyContext.Provider value={value}>
 			{children}
-			{open && (
-				<div
-					className="fixed inset-0 z-[100] flex items-center justify-center p-6"
-					role="dialog"
-					aria-modal="true"
-					aria-label="快捷键"
-				>
-					<button
-						type="button"
-						className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-						aria-label="关闭"
-						onClick={() => setOpen(false)}
-					/>
-					<div className="relative z-10 w-full max-w-lg overflow-hidden rounded-md border border-border bg-background">
-						<div className="flex items-center justify-between border-b border-border px-5 py-4">
-							<div>
-								<div className="font-semibold text-lg text-foreground">快捷键</div>
-							</div>
-							<button
-								type="button"
-								onClick={() => setOpen(false)}
-								className="rounded-md border border-border px-2 py-1 font-mono text-xs tracking-wider text-muted-foreground transition-colors hover:text-foreground"
-							>
-								ESC
-							</button>
+			<dialog
+				ref={panel}
+				onCancel={() => setOpen(false)}
+				className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none items-center justify-center border-0 bg-transparent p-6 text-foreground open:flex"
+				aria-label="快捷键"
+			>
+				<button
+					type="button"
+					tabIndex={-1}
+					className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+					aria-label="关闭"
+					onClick={() => setOpen(false)}
+				/>
+				<div className="relative z-10 w-full max-w-lg overflow-hidden rounded-md border border-border bg-background">
+					<div className="flex items-center justify-between border-b border-border px-5 py-4">
+						<div>
+							<div className="font-semibold text-lg text-foreground">快捷键</div>
 						</div>
-
-						<div
-							ref={scrollRef}
-							className="max-h-[min(70vh,520px)] space-y-6 overflow-y-auto px-5 py-5"
+						<button
+							type="button"
+							onClick={() => setOpen(false)}
+							className="rounded-md border border-border px-2 py-1 font-mono text-xs tracking-wider text-muted-foreground transition-colors hover:text-foreground"
 						>
-							{groups.map(([group, items]) => (
-								<section key={group}>
-									<div className="mb-2.5 text-sm font-medium text-muted-foreground">{group}</div>
-									<ul className="space-y-1.5">
-										{items.map((cmd) => (
-											<li
-												key={cmd.id}
-												className="flex items-center justify-between gap-4 rounded-lg px-2 py-1.5 transition-colors hover:bg-muted/60"
-											>
-												<span className="text-sm text-foreground/90">{cmd.label}</span>
-												<span className="flex flex-wrap items-center justify-end gap-1">
-													{cmd.keys.map((k) => (
-														<kbd
-															key={k}
-															className="rounded border border-border bg-muted/80 px-1.5 py-0.5 font-mono text-xs tracking-wide text-muted-foreground"
-														>
-															{k}
-														</kbd>
-													))}
-												</span>
-											</li>
-										))}
-									</ul>
-								</section>
-							))}
-						</div>
+							ESC
+						</button>
+					</div>
+
+					<div
+						ref={scrollRef}
+						className="max-h-[min(70vh,520px)] space-y-6 overflow-y-auto px-5 py-5"
+					>
+						{groups.map(([group, items]) => (
+							<section key={group}>
+								<div className="mb-2.5 text-sm font-medium text-muted-foreground">{group}</div>
+								<ul className="space-y-1.5">
+									{items.map((cmd) => (
+										<li
+											key={cmd.id}
+											className="flex items-center justify-between gap-4 rounded-lg px-2 py-1.5 transition-colors hover:bg-muted/60"
+										>
+											<span className="text-sm text-foreground/90">{cmd.label}</span>
+											<span className="flex flex-wrap items-center justify-end gap-1">
+												{cmd.keys.map((k) => (
+													<kbd
+														key={k}
+														className="rounded border border-border bg-muted/80 px-1.5 py-0.5 font-mono text-xs tracking-wide text-muted-foreground"
+													>
+														{k}
+													</kbd>
+												))}
+											</span>
+										</li>
+									))}
+								</ul>
+							</section>
+						))}
 					</div>
 				</div>
-			)}
+			</dialog>
 		</HotkeyContext.Provider>
 	);
 }

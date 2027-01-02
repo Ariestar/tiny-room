@@ -1,0 +1,223 @@
+.listing,
+.colophon {
+	width: var(--folio-width);
+	margin: auto;
+	padding-block: clamp(118px, 11vw, 164px) 100px;
+}
+.listing h1 {
+	padding-bottom: 24px;
+	border-bottom: 1px solid var(--hairline-2);
+}
+.listing h1 em {
+	font-size: 0.94em;
+}
+.directory,
+.media-types,
+.finder,
+.finder button,
+.colophon nav {
+	display: flex;
+	align-items: center;
+}
+.directory {
+	justify-content: space-between;
+	gap: 14px;
+	margin: 24px 0 30px;
+}
+.media-types {
+	gap: clamp(18px, 3vw, 40px);
+}
+.media-types button,
+.finder button {
+	min-height: 44px;
+}
+.media-types button {
+	font-size: 15px;
+	color: var(--ink-2);
+}
+.media-types button[aria-pressed="true"],
+.media-types button:hover {
+	color: var(--ember);
+	text-decoration: underline;
+	text-underline-offset: 8px;
+	text-decoration-thickness: 2px;
+}
+.finder {
+	width: 250px;
+	border-bottom: 1px solid var(--hairline-2);
+	gap: 10px;
+	color: var(--ink-2);
+}
+.finder:focus-within {
+	border-color: var(--ember);
+}
+.finder input {
+	min-width: 0;
+	height: 44px;
+	flex: 1;
+	background: none;
+	font-size: 15px;
+	color: var(--ink);
+}
+.finder input:focus-visible {
+	outline: none;
+}
+.finder input::placeholder {
+	color: var(--ink-3);
+}
+.finder input::-webkit-search-cancel-button {
+	display: none;
+}
+.finder button {
+	width: 36px;
+	justify-content: center;
+}
+.records {
+	border-bottom: 1px solid var(--hairline);
+}
+.record {
+	display: grid;
+	align-items: center;
+	grid-template-columns: 102px 1fr 52px 20px;
+	gap: 22px;
+	border-top: 1px solid var(--hairline);
+	padding: 20px 0;
+	color: var(--ink-2);
+}
+.record-meta {
+	font:
+		13px var(--font-mono),
+		monospace;
+}
+.record .print {
+	width: 88px;
+	transition: transform 0.32s var(--ease-out);
+}
+.record-subject {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: baseline;
+	gap: 12px;
+	overflow-wrap: anywhere;
+}
+.record-subject strong {
+	color: var(--ink);
+	font-size: 19px;
+	font-weight: 500;
+	letter-spacing: -0.014em;
+}
+.record-subject > span {
+	max-width: 320px;
+	text-overflow: ellipsis;
+	overflow: hidden;
+	white-space: nowrap;
+}
+.record-subject > span,
+.record-medium {
+	font-size: 13px;
+}
+.record-medium {
+	justify-self: end;
+}
+.record:is(:hover, :focus-visible) strong {
+	color: var(--ember);
+	text-decoration: underline;
+	text-underline-offset: 5px;
+}
+.record:is(:hover, :focus-visible) .print {
+	transform: rotate(-3deg) scale(1.08);
+}
+.empty-drawer {
+	padding: 56px 0;
+	border-top: 1px solid var(--hairline);
+	color: var(--ink-2);
+}
+.colophon {
+	width: min(86%, 650px);
+	position: relative;
+}
+.colophon h1 {
+	margin: 26px 0 64px;
+}
+.colophon p {
+	font:
+		400 clamp(17px, 1.45vw, 20px) / 2 var(--font-serif),
+		serif;
+	margin-top: 22px;
+}
+.colophon p a {
+	color: var(--ember);
+	text-decoration: underline;
+	text-underline-offset: 5px;
+}
+.colophon nav {
+	gap: 35px;
+	border-top: 1px solid var(--hairline);
+	margin-top: 42px;
+	padding-top: 20px;
+}
+.postmark {
+	float: right;
+	width: 26%;
+	rotate: 7deg;
+	filter: drop-shadow(0 6px 7px #12283518);
+}
+.postmark .print {
+	background-size: 170%;
+	background-position: 84% 44%;
+}
+.postmark::after {
+	content: "";
+	position: absolute;
+	right: 78%;
+	bottom: 5%;
+	width: 44%;
+	aspect-ratio: 1;
+	border-radius: 50%;
+	border: 3px double var(--ember);
+	opacity: 0.58;
+}
+@media (max-width: 760px) {
+	.directory {
+		flex-direction: column-reverse;
+		align-items: stretch;
+		margin: 22px 0 8px;
+	}
+	.media-types {
+		justify-content: space-between;
+	}
+	.finder {
+		width: 100%;
+	}
+	.finder input {
+		font-size: 16px;
+	}
+	.record {
+		grid-template-columns: 78px minmax(0, 1fr) 16px;
+		gap: 12px;
+		padding: 15px 0;
+	}
+	.record-meta {
+		font-size: 11px;
+	}
+	.record .print {
+		width: 72px;
+	}
+	.record-subject {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 4px;
+	}
+	.record-subject strong {
+		font-size: 16px;
+	}
+	.record-medium {
+		display: none;
+	}
+	.colophon h1 {
+		margin: 12px 0 46px;
+		font-size: clamp(24px, 6vw, 32px);
+	}
+	.postmark .stamp {
+		padding: 5px;
+	}
+}

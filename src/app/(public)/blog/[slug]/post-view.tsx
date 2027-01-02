@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type MouseEvent, useCallback, useEffect, useRef, useState } from "react";
 import { MdxContent } from "@/components/blog/mdx-content";
+import { TypeProof } from "@/components/blog/type-proof";
 import { useHotkeysOptional } from "@/components/hotkeys/hotkey-provider";
 import { SiteNav } from "@/components/ui/site-nav";
 import type { TocItem } from "@/lib/blog/article";
@@ -152,9 +153,11 @@ export function PostView({ post }: Props) {
 						)}
 					</header>
 
-					<div className="reading-prose prose relative max-w-none">
-						<MdxContent code={post.content} />
-					</div>
+					<TypeProof>
+						<div className="reading-prose prose relative max-w-none">
+							<MdxContent code={post.content} />
+						</div>
+					</TypeProof>
 
 					<footer className="post-footer">
 						{post.modified && (

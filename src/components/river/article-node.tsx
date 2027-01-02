@@ -43,6 +43,7 @@ export const ArticleNode = forwardRef<HTMLButtonElement, Props>(function Article
 	return (
 		<button
 			ref={setRef}
+			tabIndex={-1}
 			type="button"
 			onClick={handleClick}
 			onMouseEnter={() => setHovered(true)}

@@ -3,6 +3,7 @@
 import { gsap } from "gsap";
 import { LayoutGrid, X } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import {
 	type CSSProperties,
 	type PointerEvent as ReactPointerEvent,
@@ -91,7 +92,7 @@ function shortDate(iso: string) {
 	return `${y}.${m}.${day}`;
 }
 
-function sampleAverageColor(url: string): Promise<RGB> {
+function sampleAverageColor(url: string): Promise<RGB | null> {
 	return new Promise((resolve) => {
 		const img = new window.Image();
 		img.crossOrigin = "anonymous";
@@ -104,7 +105,7 @@ function sampleAverageColor(url: string): Promise<RGB> {
 				canvas.height = size;
 				const ctx = canvas.getContext("2d", { willReadFrequently: true });
 				if (!ctx) {
-					resolve([180, 120, 80]);
+					resolve(null);
 					return;
 				}
 				ctx.drawImage(img, 0, 0, size, size);
@@ -121,16 +122,16 @@ function sampleAverageColor(url: string): Promise<RGB> {
 					n++;
 				}
 				if (!n) {
-					resolve([180, 120, 80]);
+					resolve(null);
 					return;
 				}
 				const lift = (v: number) => Math.min(255, Math.round((v / n) * 0.72 + 48));
 				resolve([lift(r), lift(g), lift(b)]);
 			} catch {
-				resolve([180, 120, 80]);
+				resolve(null);
 			}
 		};
-		img.onerror = () => resolve([180, 120, 80]);
+		img.onerror = () => resolve(null);
 		img.src = url;
 	});
 }
@@ -148,7 +149,7 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 	const [zoomed, setZoomed] = useState(false);
 	const [dragging, setDragging] = useState(false);
 	const [hoverId, setHoverId] = useState<string | null>(null);
-	const [glow, setGlow] = useState<RGB>([196, 92, 42]);
+	const [sample, setSample] = useState<{ url: string; rgb: RGB } | null>(null);
 	const [ready, setReady] = useState<Record<string, boolean>>({});
 	const [colorReady, setColorReady] = useState<Record<string, boolean>>({});
 	const [photoSize, setPhotoSize] = useState<Record<string, { w: number; h: number }>>({});
@@ -188,6 +189,11 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 	const roll = rolls[safeRollIndex] ?? rolls[0];
 	const source = roll?.photos ?? [];
 	const current = source[index] ?? source[0];
+	const tint =
+		sample && sample.url === current?.imageUrl
+			? sample.rgb.map((v) => v.toString(16).padStart(2, "0")).join("")
+			: null;
+	const glow = sample?.rgb ?? [196, 92, 42];
 	const multiRoll = rolls.length > 1;
 	const frameNo = String(index + 1).padStart(2, "0");
 	indexRef.current = index;
@@ -397,13 +403,13 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 		let cancelled = false;
 		const cached = colorCache.current.get(current.imageUrl);
 		if (cached) {
-			setGlow(cached);
+			setSample({ url: current.imageUrl, rgb: cached });
 			return;
 		}
 		sampleAverageColor(current.imageUrl).then((rgb) => {
 			if (cancelled) return;
-			colorCache.current.set(current.imageUrl, rgb);
-			setGlow(rgb);
+			if (rgb) colorCache.current.set(current.imageUrl, rgb);
+			setSample(rgb ? { url: current.imageUrl, rgb } : null);
 		});
 		return () => {
 			cancelled = true;
@@ -624,16 +630,29 @@ export function Darkroom({ rolls: rollsProp }: { rolls: GalleryRoll[] }) {
 				tone="dark"
 				hideTheme
 				actions={
-					<button
-						type="button"
-						className={`site-chrome-btn site-chrome-text ${sheetOpen ? "is-on" : ""}`}
-						onClick={() => setSheetOpen((v) => !v)}
-						aria-pressed={sheetOpen}
-						title="印样 I"
-					>
-						<LayoutGrid size={13} strokeWidth={1.6} aria-hidden="true" />
-						<span>印样</span>
-					</button>
+					<>
+						{tint && (
+							<Link
+								href={`/#tint=${tint}`}
+								className="carry-color"
+								aria-label="把照片的颜色带回首页，染上河面"
+								title="把照片的颜色带回首页，染上河面"
+							>
+								<span style={{ background: `#${tint}` }} />
+								带回小屋
+							</Link>
+						)}
+						<button
+							type="button"
+							className={`site-chrome-btn site-chrome-text ${sheetOpen ? "is-on" : ""}`}
+							onClick={() => setSheetOpen((v) => !v)}
+							aria-pressed={sheetOpen}
+							title="印样 I"
+						>
+							<LayoutGrid size={13} strokeWidth={1.6} aria-hidden="true" />
+							<span>印样</span>
+						</button>
+					</>
 				}
 			/>
 

@@ -1,0 +1,572 @@
+/* The same paper, ink and italic hand run from the riverbank to the archive. */
+body {
+	--display: "Instrument Serif", var(--font-serif), serif;
+	--letter: "LXGW WenKai", var(--font-serif), serif;
+}
+:root {
+	--folio-width: min(84%, 1080px);
+	--seal: #b5402c;
+}
+.dark {
+	--seal: #ff947b;
+}
+.site-chrome-brand span:last-child,
+.folio-end > span {
+	font: 400 32px / 1 var(--display);
+	letter-spacing: -0.035em;
+}
+.site-chrome-inner {
+	width: var(--folio-width);
+}
+.site-chrome-links a {
+	font-size: 15px;
+}
+.site-chrome-links {
+	gap: 30px;
+}
+.site-chrome-links .is-on {
+	text-decoration-thickness: 1px;
+	text-underline-offset: 6px;
+}
+.site-chrome-actions .site-chrome-btn:last-child span {
+	font: italic 24px var(--display);
+}
+.folio {
+	width: var(--folio-width);
+	margin-inline: auto;
+}
+.signature {
+	padding-block: clamp(32px, 3.8vw, 66px) clamp(50px, 6vw, 90px);
+	position: relative;
+	align-items: center;
+}
+.signature h1,
+.listing h1,
+.colophon h1 {
+	font:
+		600 clamp(31px, 3.35vw, 49px) / 1.3 var(--font-serif),
+		serif;
+	letter-spacing: -0.035em;
+	text-wrap: balance;
+}
+.signature h1 a,
+.colophon :where(h1) em {
+	font: italic 400 1.48em / 0.9 var(--display);
+	letter-spacing: -0.025em;
+	color: var(--ember);
+}
+.signature h1 a {
+	position: relative;
+	display: inline-block;
+}
+.signature h1 a::after {
+	content: "";
+	position: absolute;
+	left: 1%;
+	bottom: -0.09em;
+	width: 102%;
+	height: 0.1em;
+	border-top: 2px solid;
+	transform: rotate(-3deg) scaleX(0);
+	transform-origin: left;
+	border-radius: 50%;
+	transition: transform 0.4s var(--ease-out);
+}
+.signature h1 a:hover::after {
+	transform: rotate(-3deg) scaleX(1);
+}
+.signature p {
+	font: 400 clamp(17px, 1.55vw, 21px) / 1.85 var(--letter);
+	color: var(--ink-2);
+	margin-top: 22px;
+	text-wrap: pretty;
+}
+.write-card {
+	position: relative;
+	flex: none;
+	padding: 0 12px;
+	display: grid;
+	justify-items: center;
+	gap: 15px;
+	white-space: nowrap;
+}
+.write-card > span:last-child {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	font: 16px var(--letter);
+	color: var(--ember);
+}
+.mail-art {
+	position: relative;
+	display: block;
+	width: clamp(100px, 9.8vw, 145px);
+	rotate: 8deg;
+	transition: transform 0.5s var(--ease-out);
+	filter: drop-shadow(1px 6px 6px #162c3c20);
+}
+.mail-art .stamp,
+.postmark .stamp {
+	padding: 9px;
+	background: #fffaf0;
+	mask:
+		radial-gradient(circle at 4px 0, transparent 1.8px, black 2px) left top / 8px 100% repeat-x,
+		radial-gradient(circle at 4px 100%, transparent 1.8px, black 2px) left top / 8px 100% repeat-x,
+		radial-gradient(circle at 0 4px, transparent 1.8px, black 2px) left top / 100% 8px repeat-y,
+		radial-gradient(circle at 100% 4px, transparent 1.8px, black 2px) left top / 100% 8px repeat-y;
+	mask-composite: intersect;
+}
+.mail-art .print {
+	aspect-ratio: 1.4;
+	background-size: 185%;
+	background-position: 84% 40%;
+}
+.cancellation {
+	position: absolute;
+	left: -31%;
+	top: 25%;
+	width: 56%;
+	aspect-ratio: 1;
+	border: 3px double;
+	border-radius: 50%;
+	color: var(--seal);
+	transform: rotate(-29deg);
+	display: grid;
+	place-items: center;
+	font: 400 clamp(12px, 1.06vw, 15px) / 1 var(--display);
+	opacity: 0.88;
+}
+.cancellation::before,
+.cancellation::after {
+	content: "";
+	position: absolute;
+	width: 66%;
+	height: 6px;
+	border-block: 1px solid;
+}
+.cancellation::before {
+	top: 19%;
+}
+.cancellation::after {
+	bottom: 19%;
+}
+.write-card:is(:hover, :focus-visible) .mail-art {
+	transform: translate(-2px, -6px) rotate(-13deg) scale(1.06);
+}
+
+/* A single contact print changes with the selected line of type. */
+.exhibition {
+	display: grid;
+	grid-template-columns: 1.21fr 1fr;
+	align-items: center;
+	gap: 7%;
+}
+.viewfinder {
+	position: relative;
+	display: grid;
+	isolation: isolate;
+	overflow: hidden;
+	background: var(--fill-2);
+}
+.viewfinder .print {
+	grid-area: 1 / 1;
+	opacity: 0;
+	transform: scale(1.055);
+	transition:
+		opacity 0.34s ease,
+		transform 0.72s var(--ease-out);
+}
+.viewfinder .print[data-visible="true"] {
+	opacity: 1;
+	transform: none;
+}
+.viewfinder .print-film {
+	background-size: 128%;
+}
+.proof-corners {
+	position: absolute;
+	inset: 0;
+	border: 1px solid #19334718;
+}
+.exhibit-list {
+	display: grid;
+}
+.exhibit {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	padding-block: clamp(20px, 2vw, 34px);
+	border-top: 1px solid var(--hairline-2);
+}
+.exhibit:last-child {
+	border-bottom: 1px solid var(--hairline-2);
+}
+.exhibit .print {
+	display: none;
+}
+.caption {
+	display: grid;
+	gap: 8px;
+}
+.caption strong,
+.shelf h2 {
+	font:
+		600 clamp(22px, 2vw, 30px) / 1.35 var(--font-serif),
+		serif;
+	letter-spacing: -0.022em;
+}
+.caption em,
+.shelf :where(h2) em,
+.listing :where(h1) em {
+	font: italic 400 0.93em / 1 var(--display);
+	letter-spacing: 0;
+	margin-left: 0.32em;
+	color: var(--ink-3);
+}
+.caption > span {
+	font-size: 14px;
+	color: var(--ink-2);
+}
+.exhibit svg {
+	flex: none;
+	color: var(--ink-3);
+	transition: transform 0.32s var(--ease-out);
+}
+.exhibit:is(:hover, :focus-visible) svg {
+	transform: translate(3px, -3px);
+}
+.exhibit:is(:hover, :focus-visible) :is(strong, svg),
+.exhibit[data-active="true"] strong {
+	color: var(--ember);
+}
+.shelf {
+	margin: clamp(72px, 9vw, 128px) 0 0;
+}
+.shelf header {
+	margin-bottom: 22px;
+}
+.folio-line {
+	padding: 21px 0;
+	border-top: 1px solid var(--hairline);
+	gap: 4%;
+}
+.folio-line > span {
+	margin-right: auto;
+	font-size: 18px;
+}
+.folio-line time,
+.folio-line small {
+	font-size: 13px;
+	color: var(--ink-2);
+	font-variant-numeric: tabular-nums;
+}
+.folio-line time {
+	font-family: var(--font-mono), monospace;
+}
+.folio-end {
+	margin-top: 62px;
+	padding: 34px 0 60px;
+	border-top: 1px solid var(--hairline-2);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+.folio-end > span {
+	font-size: 28px;
+}
+
+/* The printed sheet always has warm paper; only the desk follows the site theme. */
+body:has(.mailroom[open]) {
+	overflow: hidden;
+}
+.mailroom {
+	border: 0;
+	border-radius: 0;
+	margin: auto;
+	padding: 0 24px 20px;
+	width: min(92vw, 690px, calc(115dvh - 195px));
+	min-width: min(92vw, 430px);
+	max-height: 95dvh;
+	overscroll-behavior: contain;
+	color: var(--ink);
+	background: var(--page);
+	box-shadow: 0 18px 75px #10233755;
+}
+.mailroom::backdrop {
+	background: #071824ac;
+}
+.mailroom > header,
+.mailroom > footer,
+.mail-line,
+.mailroom button {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+.mailroom > header {
+	height: 68px;
+}
+.mailroom h2 {
+	font:
+		600 22px var(--font-serif),
+		serif;
+}
+.mailroom button {
+	min-height: 44px;
+	justify-content: center;
+	min-width: 44px;
+	font-size: 14px;
+}
+.mailroom > header button {
+	margin-right: -10px;
+}
+.mailroom button:not(.print-download):hover {
+	color: var(--ember);
+}
+.paper-preview {
+	position: relative;
+	border: 1px solid #1b2e331c;
+	background: #fcf6e6;
+	box-shadow: 1px 5px 11px #1023371c;
+}
+.paper-preview canvas {
+	display: block;
+	width: 100%;
+	height: auto;
+	aspect-ratio: 512 / 330;
+}
+.paper-landscape {
+	position: relative;
+	width: 512px;
+	height: 330px;
+}
+.paper-landscape .plate > span,
+.paper-landscape .plate-tide::after {
+	animation: none;
+	transition: none;
+}
+.paper-landscape .plate-wind > span {
+	transform: translateX(var(--cloud-offset));
+}
+.paper-preview p {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-content: center;
+	color: #20394a;
+}
+.mail-line {
+	margin: 22px 0 16px;
+	border-bottom: 1px solid var(--hairline-2);
+}
+.mail-line:focus-within {
+	border-color: var(--ember);
+}
+.mail-line input {
+	min-width: 0;
+	flex: 1;
+	padding: 9px 0;
+	font: 18px var(--letter);
+}
+.mail-line input:focus-visible {
+	outline: none;
+}
+.mail-line small {
+	font:
+		12px var(--font-mono),
+		monospace;
+	color: var(--ink-2);
+}
+.print-download {
+	padding-inline: 19px;
+	background: var(--ink);
+	color: var(--page);
+}
+.print-download:hover {
+	background: var(--ember);
+}
+.print-download:disabled {
+	opacity: 0.5;
+	cursor: progress;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.mailroom[open] {
+		animation: unfold-letter 0.52s var(--ease-out);
+	}
+	@keyframes unfold-letter {
+		from {
+			opacity: 0;
+			transform: translateY(3vh) rotate(-2deg) scale(0.94);
+		}
+	}
+}
+@media (max-width: 980px) {
+	:root {
+		--folio-width: 88%;
+	}
+	.exhibition {
+		grid-template-columns: 1.1fr 1fr;
+		gap: 6%;
+	}
+	.caption strong {
+		font-size: 21px;
+	}
+	.caption > span {
+		font-size: 13px;
+	}
+	.exhibit {
+		padding-block: 18px;
+	}
+}
+@media (max-width: 760px), (hover: none) {
+	.exhibition {
+		display: block;
+	}
+	.viewfinder {
+		display: none;
+	}
+	.exhibit {
+		display: grid;
+		grid-template-columns: minmax(76px, 28%) 1fr auto;
+		gap: 5%;
+	}
+	.exhibit .print {
+		display: block;
+	}
+	.exhibit[data-active="true"] strong {
+		color: var(--ink);
+	}
+}
+@media (max-width: 760px) {
+	.site-chrome-links {
+		gap: 15px;
+	}
+	.site-chrome-links a {
+		font-size: 14px;
+	}
+	.site-chrome-brand span:last-child {
+		font-size: 26px;
+	}
+	.signature {
+		padding-block: 34px 44px;
+	}
+	.signature h1 {
+		font-size: clamp(22px, 5.7vw, 31px);
+	}
+	.signature p {
+		font-size: 16px;
+		margin-top: 14px;
+	}
+	.mail-art {
+		width: 78px;
+	}
+	.mail-art .stamp {
+		padding: 6px;
+	}
+	.cancellation {
+		width: 58%;
+		font-size: 10px;
+	}
+	.write-card {
+		padding: 0;
+		gap: 12px;
+	}
+	.write-card > span:last-child {
+		font-size: 14px;
+		gap: 4px;
+	}
+	.caption :where(em) {
+		display: none;
+	}
+	.caption {
+		gap: 4px;
+	}
+	.caption strong {
+		font-size: 19px;
+	}
+	.exhibit svg {
+		width: 15px;
+	}
+	.folio-line > span {
+		font-size: 16px;
+	}
+	.folio-line small {
+		display: none;
+	}
+	.folio-line time {
+		font-size: 12px;
+	}
+	.folio-end {
+		margin-top: 34px;
+	}
+	.mailroom {
+		padding: 0 14px 14px;
+	}
+	.mailroom h2 {
+		font-size: 19px;
+	}
+	.mailroom > header {
+		height: 54px;
+	}
+	.print-download {
+		padding-inline: 12px;
+	}
+}
+@media (max-width: 550px) {
+	.signature {
+		display: grid;
+		grid-template-columns: 1fr 85px;
+		gap: 22px;
+	}
+	.signature p {
+		margin-right: -6px;
+		line-height: 1.7;
+	}
+	.signature h1 {
+		font-size: clamp(19px, 5.2vw, 28px);
+		white-space: nowrap;
+	}
+	.write-card > span:last-child svg {
+		display: none;
+	}
+	.signature h1 a {
+		font-size: 1.38em;
+	}
+	.mail-art {
+		width: 68px;
+	}
+	.cancellation {
+		width: 62%;
+		font-size: 9px;
+	}
+}
+@media (max-width: 370px) {
+	.signature {
+		display: block;
+	}
+	.signature h1 {
+		font-size: 25px;
+	}
+	.write-card {
+		display: flex;
+		flex-direction: row-reverse;
+		gap: 32px;
+		margin-top: 16px;
+	}
+	.exhibit {
+		gap: 12px;
+	}
+	.site-chrome-links {
+		gap: 10px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.mail-art,
+	.viewfinder .print,
+	.signature h1 a::after,
+	.exhibit svg {
+		transition: none;
+	}
+}

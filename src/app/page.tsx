@@ -1,30 +1,52 @@
+import { MoveRight } from "lucide-react";
 import Link from "next/link";
+import { Exhibition } from "@/components/home/exhibition";
 import { Riverbank } from "@/components/home/riverbank";
 import { SiteNav } from "@/components/ui/site-nav";
 import { getPublishedPosts } from "@/lib/content";
 
 export default function HomePage() {
 	const posts = getPublishedPosts();
+	const picks = ["字体推荐", "二叉树问题", "终端美化", "计算机网络"]
+		.map((slug) => posts.find((post) => post.slug === slug))
+		.filter((post) => post !== undefined);
 	return (
 		<>
 			<SiteNav active="home" />
-			<main className="shore">
-				<h1 className="sr-only">Tiny Room</h1>
+			<main>
 				<Riverbank />
-				<section className="journal">
-					<header>
-						<h2>最近的笔记</h2>
-						<Link href="/blog">全部 {posts.length} 篇</Link>
-					</header>
-					{posts.slice(0, 7).map((post) => (
-						<Link key={post.slug} href={`/blog/${post.slug}`} className="entry">
-							<span>{post.title}</span>
-							<time dateTime={post.created?.slice(0, 10)}>
-								{post.created?.slice(0, 10).replaceAll("-", ".")}
-							</time>
+				<div className="folio">
+					<Exhibition />
+					{posts.length > 0 && (
+						<section className="shelf">
+							<header>
+								<h2>
+									挑几篇读 <em lang="en">Field notes</em>
+								</h2>
+								<Link href="/index?type=笔记" className="forward">
+									全部 {posts.length} 篇 <MoveRight size={16} />
+								</Link>
+							</header>
+							{(picks.length ? picks : posts.slice(0, 4)).map((post) => (
+								<Link key={post.slug} className="folio-line" href={post.permalink}>
+									<span>{post.title}</span>
+									<small>{Math.max(1, post.metadata?.readingTime ?? 1)} 分钟</small>
+									{post.created && (
+										<time dateTime={post.created.slice(0, 10)}>
+											{post.created.slice(0, 10).replaceAll("-", ".")}
+										</time>
+									)}
+								</Link>
+							))}
+						</section>
+					)}
+					<footer className="folio-end">
+						<span lang="en">Tiny Room</span>
+						<Link href="/index" className="forward">
+							全部作品与笔记 <MoveRight size={17} />
 						</Link>
-					))}
-				</section>
+					</footer>
+				</div>
 			</main>
 		</>
 	);

@@ -20,7 +20,7 @@ interface DrawableContext extends CanvasRenderingContext2D {
 	drawElementImage?(element: Element, x: number, y: number): void;
 }
 
-function supportsHtmlInCanvas() {
+export function supportsHtmlInCanvas() {
 	if (typeof document === "undefined") return false;
 	const canvas = document.createElement("canvas");
 	if (!("content" in canvas)) return false;

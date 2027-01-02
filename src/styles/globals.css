@@ -207,10 +207,6 @@ button {
 	min-height: 72px;
 	font-size: 14px;
 }
-.site-chrome[data-room="home"] .site-chrome-inner {
-	width: min(1060px, 78%);
-	min-height: clamp(68px, 7vw, 110px);
-}
 .site-chrome-brand {
 	letter-spacing: -0.055em;
 	gap: 11px;
@@ -249,9 +245,7 @@ button {
 	min-height: 44px;
 }
 .site-chrome a:hover,
-.site-chrome-btn:hover,
-.entry:hover,
-.journal header a:hover {
+.site-chrome-btn:hover {
 	color: var(--ember);
 }
 .home-ic-sun,
@@ -261,7 +255,6 @@ button {
 .dark .home-ic-sun {
 	display: block;
 }
-.shore,
 .signin {
 	--landscape: max(100vw, 720px);
 	--sky-space: max(0px, calc(99px - 9vw));
@@ -270,7 +263,6 @@ button {
 	background: linear-gradient(var(--sky) var(--sky-space), var(--page) var(--waterline));
 	position: relative;
 }
-.shore-scene,
 .signin:before {
 	height: calc(var(--sky-space) + var(--landscape) * 0.645);
 	pointer-events: none;
@@ -281,51 +273,6 @@ button {
 .signin:before {
 	background: var(--bank) center top / 100% 100% no-repeat;
 	image-rendering: pixelated;
-}
-.waterside {
-	image-rendering: pixelated;
-	background: var(--heavens) top center / 100% 48.485% no-repeat;
-	top: var(--sky-space);
-	width: var(--landscape);
-	aspect-ratio: 512 / 330;
-	position: absolute;
-	left: 64%;
-	transform: translate(-64%);
-}
-.shore-scene :is(.house, .stall) {
-	pointer-events: auto;
-	place-items: start center;
-	min-height: 44px;
-	display: grid;
-	position: absolute;
-}
-.sky-drift,
-.bank-land {
-	background: var(--land) center / 100% 100% no-repeat;
-	position: absolute;
-	inset: 0;
-}
-.sky-drift {
-	background: var(--clouds) 0 0 / 50% 100% repeat-x;
-	width: 200%;
-	height: 29.091%;
-	top: 11.515%;
-}
-.skiff {
-	position: absolute;
-	top: 56.35%;
-	transform: translate(-50%, -50%);
-}
-.skiff {
-	width: 7.8125%;
-}
-.hull {
-	aspect-ratio: 40 / 15;
-	background: var(--boat) center / contain no-repeat;
-	justify-content: center;
-	align-items: start;
-	gap: 6%;
-	display: flex;
 }
 .paddle {
 	cursor: ew-resize;
@@ -358,84 +305,6 @@ button {
 .paddle:disabled {
 	pointer-events: none;
 }
-.stall {
-	width: 9%;
-	height: 11%;
-	top: 42%;
-	left: 45%;
-}
-.house {
-	width: 24%;
-	height: 29%;
-	top: 21%;
-	left: 62%;
-}
-.shore-scene :is(.house, .stall) :where(span) {
-	color: var(--page);
-	background: var(--ink);
-	white-space: nowrap;
-	opacity: 0;
-	pointer-events: none;
-	padding: 5px 12px;
-	font-size: 14px;
-	position: absolute;
-	bottom: 100%;
-	transform: translateY(4px);
-}
-.shore-scene :is(.house, .stall):is(:hover, :focus-visible) :where(span) {
-	opacity: 1;
-	transform: none;
-}
-.shore-scene :is(.house, .stall):focus-visible {
-	outline-offset: 2px;
-	outline: 2px dashed #fff;
-}
-.water-glints,
-.water-glints:after {
-	pointer-events: none;
-	background: #fff9;
-	width: 4%;
-	height: 1px;
-	position: absolute;
-	top: 49%;
-	left: 33%;
-}
-.water-glints {
-	box-shadow:
-		34px 11px #fffa,
-		58px 22px #fff8,
-		-22px 18px #fff8,
-		102px 7px #fff9;
-}
-.water-glints:after {
-	content: "";
-	box-shadow:
-		22px -12px #fffa,
-		54px 7px #fff8,
-		-16px -6px #fff9;
-	top: 19px;
-	left: 163%;
-}
-@media (prefers-reduced-motion: no-preference) {
-	.sky-drift {
-		animation: 84s linear infinite cloud-drift;
-	}
-	.water-glints,
-	.water-glints:after {
-		animation: 3.6s ease-in-out infinite alternate twinkle;
-	}
-	.water-glints:after {
-		animation-delay: -1.8s;
-	}
-	.hull {
-		animation: 4s ease-in-out infinite moor;
-	}
-	.shore-scene :is(.house, .stall) :where(span) {
-		transition:
-			opacity 0.18s,
-			transform 0.18s;
-	}
-}
 @keyframes twinkle {
 	from {
 		opacity: 0.2;
@@ -453,51 +322,6 @@ button {
 	50% {
 		transform: translateY(-8%) rotate(2deg);
 	}
-}
-.journal {
-	width: min(90%, 760px);
-	padding: var(--waterline) 0 96px;
-	pointer-events: none;
-	margin-inline: auto;
-	position: relative;
-}
-.journal a {
-	pointer-events: auto;
-}
-.journal header,
-.entry {
-	justify-content: space-between;
-	align-items: baseline;
-	gap: 16px;
-	display: flex;
-}
-.journal header {
-	margin-bottom: 20px;
-}
-.journal h2,
-.signin h1 {
-	letter-spacing: -0.025em;
-	font-size: 22px;
-	font-weight: 600;
-}
-.journal header a,
-.entry time,
-.signin a {
-	color: var(--ink-2);
-	font-size: 14px;
-}
-.entry {
-	overflow-wrap: anywhere;
-	padding: 13px 0;
-	font-size: 17px;
-}
-.entry time {
-	font-variant-numeric: tabular-nums;
-	flex: none;
-}
-.entry:hover :where(span) {
-	text-underline-offset: 5px;
-	text-decoration: underline;
 }
 .signin {
 	text-align: center;
@@ -562,7 +386,14 @@ button {
 	mask-image: radial-gradient(67% 49% at 50% 52%, #000 22%, #0000);
 }
 .signin h1 {
+	letter-spacing: -0.025em;
+	font-size: 22px;
+	font-weight: 600;
 	margin: 28px 0;
+}
+.signin a {
+	color: var(--ink-2);
+	font-size: 14px;
 }
 .signin button {
 	background: var(--ink);
@@ -622,52 +453,6 @@ button {
 	}
 	.site-chrome-back svg {
 		display: none;
-	}
-	.journal {
-		margin-inline: 5%;
-	}
-	.entry {
-		font-size: 15px;
-	}
-	.entry time {
-		font-size: 12px;
-	}
-	.journal h2 {
-		font-size: 19px;
-	}
-}
-@media (max-width: 1100px) {
-	.waterside {
-		-webkit-mask-image: linear-gradient(#0000, #000 10%);
-		mask-image: linear-gradient(#0000, #000 10%);
-	}
-	.site-chrome[data-room="home"] .site-chrome-inner {
-		width: 78%;
-	}
-}
-@media (max-width: 530px) {
-	.shore {
-		--sky-space: 76px;
-		--landscape: min(171vw, 720px);
-	}
-	.waterside {
-		left: 53%;
-		transform: translate(-53%);
-	}
-	.site-chrome[data-room="home"] .site-chrome-inner {
-		flex-wrap: wrap;
-		justify-content: space-between;
-		gap: 0;
-		min-height: 100px;
-		padding: 12px 4px;
-	}
-	.site-chrome[data-room="home"] .site-chrome-links {
-		order: 3;
-		justify-content: space-between;
-		width: 100%;
-	}
-	.site-chrome[data-room="home"] .site-chrome-brand {
-		font-size: 22px;
 	}
 }
 @media (max-width: 365px) {
@@ -2160,52 +1945,6 @@ button {
 .site-nav-tools-readout {
 	color: var(--ink);
 	font-variant-numeric: tabular-nums;
-}
-.river-note-card {
-	border-left: 3px solid var(--note-accent);
-	background: var(--panel);
-	color: var(--ink);
-	padding: 14px 18px;
-	position: relative;
-}
-.river-note-meta {
-	font-family: var(--font-mono), ui-monospace, monospace;
-	letter-spacing: 0.24em;
-	color: var(--ink-3);
-	align-items: baseline;
-	gap: 10px;
-	font-size: 12px;
-	display: flex;
-}
-.river-note-year {
-	color: var(--note-accent, var(--ember));
-}
-.river-note-slash {
-	opacity: 0.45;
-}
-.river-note-title {
-	font-family: var(--font-serif), "Noto Serif SC", serif;
-	letter-spacing: 0.01em;
-	color: var(--ink);
-	margin-top: 9px;
-	font-size: 18px;
-	font-weight: 600;
-	line-height: 1.35;
-}
-.river-note-tags {
-	flex-wrap: wrap;
-	gap: 6px;
-	margin-top: 11px;
-	display: flex;
-}
-.river-note-tags span {
-	letter-spacing: 0.03em;
-	color: var(--ink-2);
-	border: 0.5px solid var(--hairline);
-	background: var(--fill-1);
-	border-radius: 4px;
-	padding: 2px 7px;
-	font-size: 12px;
 }
 .darkroom-chrome {
 	padding-top: 84px;

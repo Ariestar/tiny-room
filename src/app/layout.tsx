@@ -3,9 +3,15 @@ import { Inter, JetBrains_Mono, Noto_Serif_SC } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { LenisProvider } from "@/components/animation/lenis-provider";
 import { HotkeyProvider } from "@/components/hotkeys/hotkey-provider";
+import "@fontsource/instrument-serif/latin-400.css";
+import "@fontsource/instrument-serif/latin-400-italic.css";
+import "@fontsource/lxgw-wenkai/400.css";
 import "@/styles/globals.css";
 import "@/styles/reading.css";
 import "@/styles/river.css";
+import "@/styles/studio.css";
+import "@/styles/catalog.css";
+import "@/styles/letterpress.css";
 
 const sans = Inter({
 	variable: "--font-sans",
@@ -26,7 +32,7 @@ const serif = Noto_Serif_SC({
 
 export const metadata: Metadata = {
 	title: { default: "Tiny Room", template: "%s | Tiny Room" },
-	description: "A personal space for ideas, code, and food.",
+	description: "Ariestar 的交互作品、摄影与笔记。揭开河岸的一角，试着改变这间小屋的风景。",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -37,6 +37,13 @@ export const HOTKEY_CATALOG: HotkeyCommand[] = [
 		group: "导航",
 	},
 	{
+		id: "nav.index",
+		label: "全部作品与笔记",
+		keys: ["G", "I"],
+		scope: "global",
+		group: "导航",
+	},
+	{
 		id: "nav.blog",
 		label: "笔记河",
 		keys: ["G", "B"],

@@ -1,0 +1,701 @@
+/* A cut-paper theatre. All plate coordinates use the same 512 × 330 drawing. */
+.site-chrome[data-room="home"] .site-chrome-inner {
+	width: min(78%, 1120px);
+	min-height: clamp(70px, 6.7vw, 102px);
+}
+.site-chrome[data-room="home"] {
+	background: linear-gradient(to bottom, var(--sky), transparent);
+}
+:where(.site-chrome[data-room="home"]) .site-chrome-links a {
+	font-weight: 550;
+}
+.diorama {
+	--sheet: max(100vw, 760px);
+	--night: 0;
+	--dusk: 0;
+	--corner: clamp(60px, 6.5vw, 116px);
+	--cut: calc(var(--corner) + var(--pull));
+	position: relative;
+	isolation: isolate;
+	height: max(418px, 37vw, min(43vw, 67svh));
+	overflow: clip;
+	background: var(--page);
+	transition: height 0.75s var(--ease-ui);
+}
+.dark .diorama {
+	--night: 1;
+}
+.diorama[data-open="true"] {
+	height: max(630px, min(90svh, 760px));
+}
+.panorama,
+.blueprint {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+}
+.panorama {
+	background: var(--sky);
+	clip-path: polygon(
+		0 0,
+		100% 0,
+		100% calc(100% - var(--cut)),
+		calc(100% - var(--cut)) 100%,
+		0 100%
+	);
+	transition:
+		clip-path 0.85s var(--ease-ui),
+		visibility 0s 0s;
+}
+.artboard {
+	width: var(--sheet);
+	aspect-ratio: 512 / 330;
+	position: absolute;
+	left: 54%;
+	top: min(0px, calc(100% - var(--sheet) * 0.425));
+	transform: translateX(-54%);
+}
+.panorama::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(var(--sky), transparent 14%, transparent 85%, var(--page));
+	pointer-events: none;
+}
+.plate,
+.plate > span {
+	display: block;
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	image-rendering: pixelated;
+}
+.plate {
+	overflow: hidden;
+}
+.plate > span {
+	background: var(--paint) center top / 100% 100% no-repeat;
+	transition: opacity 0.45s ease;
+}
+.plate:not(.plate-hour) {
+	isolation: isolate;
+}
+:where(.plate:not(.plate-hour)) .night-ink {
+	mix-blend-mode: plus-lighter;
+}
+:where(.plate:not(.plate-hour)) .day-ink {
+	opacity: calc(1 - var(--night));
+}
+.night-ink {
+	opacity: var(--night);
+}
+.plate-hour {
+	background: var(--page);
+}
+.plate-hour > span {
+	height: 48.485%;
+}
+.plate-hour .day-ink {
+	--paint: url(/images/horizon-day.png);
+}
+.plate-hour .night-ink {
+	--paint: url(/images/horizon-night.png);
+}
+.plate-hour > span::before {
+	content: "";
+	position: absolute;
+	width: 7.8125%;
+	aspect-ratio: 1;
+	left: var(--orbit);
+	top: 32%;
+	transform: translate(-50%, -50%);
+	background: url(/images/orbit-day.png) center / contain no-repeat;
+}
+.plate-hour .night-ink::before {
+	background-image: url(/images/orbit-night.png);
+}
+.plate-hour::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(#ac6575, #ffae61 42%, transparent 65%);
+	opacity: calc(var(--dusk) * 0.6);
+	mix-blend-mode: hard-light;
+}
+.plate-wind > span {
+	inset: 13% auto auto 0;
+	width: 200%;
+	height: 29.091%;
+	background-size: 50% 100%;
+	background-repeat: repeat-x;
+}
+.plate-wind .day-ink {
+	--paint: url(/images/clouds-day.png);
+}
+.plate-wind .night-ink {
+	--paint: url(/images/clouds-night.png);
+}
+.plate-hue,
+.plate-tide {
+	filter: hue-rotate(var(--bank-hue));
+}
+.plate-hue > span,
+.plate-tide > span {
+	--paint: url(/images/land-day.png);
+}
+.plate-hue .night-ink,
+.plate-tide .night-ink {
+	--paint: url(/images/land-night.png);
+}
+.plate-hue {
+	clip-path: inset(0 0 50%);
+}
+.plate-tide {
+	clip-path: inset(50% 0 0);
+}
+.plate-tide > span::before {
+	content: "";
+	position: absolute;
+	inset: 53% 0 18%;
+	background: var(--river-tint);
+	mix-blend-mode: color;
+	mask-image: linear-gradient(transparent, black 12%, black 58%, transparent);
+}
+.carry-color,
+.tint-receipt,
+.tint-tools {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	font-size: 13px;
+}
+.carry-color {
+	min-height: 44px;
+	margin-right: 12px;
+}
+.carry-color:hover {
+	text-decoration: underline;
+	text-underline-offset: 5px;
+}
+.carry-color span,
+.tint-receipt span {
+	width: 15px;
+	height: 15px;
+	background: var(--river-tint);
+	border: 1px solid var(--hairline-2);
+}
+.tint-tools {
+	justify-content: space-between;
+}
+.tint-tools input {
+	width: 48px;
+	height: 26px;
+	cursor: pointer;
+}
+.tint-tools a {
+	color: var(--ember);
+}
+.tint-receipt {
+	position: absolute;
+	padding: 0 12px;
+	background: var(--panel);
+	left: 4%;
+	bottom: 13px;
+	height: 40px;
+}
+.plate-tide::after {
+	content: "";
+	position: absolute;
+	inset: 50% 0 0;
+	background: url(/images/ripples.png) top left / 100% 100%;
+	opacity: var(--glimmer);
+}
+.plate-boat > span {
+	inset: 54% auto auto calc(var(--mooring) - 3.90625%);
+	width: 7.8125%;
+	height: 4.545%;
+	transition:
+		opacity 0.45s,
+		left 0.8s var(--ease-out);
+}
+.plate-boat .day-ink {
+	--paint: url(/images/boat-day.png);
+}
+.plate-boat .night-ink {
+	--paint: url(/images/boat-night.png);
+}
+.landmark {
+	display: grid;
+	place-items: start center;
+	min-height: 44px;
+	position: absolute;
+}
+.cottage {
+	width: 24%;
+	height: 28%;
+	top: 21%;
+	left: 62%;
+}
+.kiosk {
+	width: 9%;
+	height: 11%;
+	top: 42%;
+	left: 45%;
+}
+.landmark span,
+.boat-hint {
+	position: absolute;
+	bottom: calc(100% + 6px);
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	padding: 5px 10px;
+	white-space: nowrap;
+	background: var(--page);
+	color: var(--ink);
+	font-size: 13px;
+	opacity: 0;
+	pointer-events: none;
+	transform: translateY(5px);
+	transition: 0.2s var(--ease-ui);
+}
+.boat-hint {
+	top: 49%;
+	left: var(--mooring);
+	bottom: auto;
+	translate: -50% -50%;
+}
+.paddle.sundial {
+	top: 15.5%;
+	width: 32%;
+	left: 24%;
+	height: max(44px, 13%);
+}
+.boat-hint.clock-hint {
+	left: var(--orbit);
+	top: 13%;
+	font-variant-numeric: tabular-nums;
+}
+.landmark:is(:hover, :focus-visible) span,
+.paddle:is(:hover, :focus-visible) + .boat-hint {
+	opacity: 1;
+	transform: none;
+}
+.paddle:not(.sundial):active + .boat-hint {
+	opacity: 0;
+}
+.peel {
+	position: absolute;
+	bottom: 0;
+	right: 0;
+	width: calc(var(--corner) + 120px);
+	height: var(--corner);
+	cursor: grab;
+	touch-action: none;
+	color: var(--ink);
+	transition: opacity 0.2s;
+}
+.peel:active {
+	cursor: grabbing;
+}
+.paper-corner {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	width: var(--cut);
+	height: var(--cut);
+	filter: drop-shadow(-5px -7px 9px #19334740);
+	transition:
+		width 0.36s var(--ease-out),
+		height 0.36s var(--ease-out);
+}
+.paper-corner::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	clip-path: polygon(0 0, 100% 0, 0 100%);
+	background: linear-gradient(
+		135deg,
+		var(--panel),
+		var(--page) 25%,
+		color-mix(in srgb, var(--ink) 24%, var(--page)) 48%,
+		var(--panel) 50%
+	);
+}
+.peel-text {
+	position: absolute;
+	right: calc(var(--corner) + 14px);
+	bottom: 18px;
+	font-weight: 550;
+	font-size: 14px;
+	display: flex;
+	gap: 6px;
+	align-items: center;
+	white-space: nowrap;
+}
+.peel-mark {
+	position: absolute;
+	right: 14%;
+	bottom: 14%;
+	translate: 65% 0;
+	color: var(--ember);
+}
+.diorama:has(.peel:hover) {
+	--cut: calc(var(--corner) + var(--pull) + 14px);
+}
+.diorama[data-pulling="true"] :is(.paper-corner, .panorama) {
+	transition: none;
+}
+.diorama[data-pulling="true"] .peel-text {
+	opacity: 0;
+}
+.diorama[data-open="true"] .panorama {
+	clip-path: polygon(0 0, 100% 0, 100% -120vw, -120vh 100%, 0 100%);
+	visibility: hidden;
+	transition:
+		clip-path 0.8s var(--ease-ui),
+		visibility 0s 0.8s;
+}
+.diorama[data-open="true"] .peel {
+	opacity: 0;
+	pointer-events: none;
+}
+.blueprint {
+	background-image: radial-gradient(var(--hairline-2) 0.8px, transparent 0.9px);
+	background-size: 16px 16px;
+	mask-image: linear-gradient(transparent, black 14%, black 93%, transparent);
+}
+.workbench {
+	width: min(90%, 1100px);
+	margin: auto;
+	height: 100%;
+	padding: 96px 0 38px;
+	display: grid;
+	grid-template-columns: 1fr minmax(325px, 36%);
+	align-items: center;
+	gap: 8%;
+	visibility: hidden;
+	transition: visibility 0s 0.75s;
+}
+[data-open="true"] .workbench,
+[data-pulling="true"] .workbench {
+	visibility: visible;
+	transition-delay: 0s;
+}
+.explosion {
+	position: relative;
+	height: 100%;
+	perspective: 1200px;
+}
+.specimen {
+	position: absolute;
+	inset: calc(50% + (var(--level) - 2) * 17%) 0 auto;
+	height: 17%;
+	translate: 0 -50%;
+	transition: top 0.65s var(--ease-ui);
+}
+.slice {
+	position: absolute;
+	top: 50%;
+	left: 17%;
+	width: 75%;
+	aspect-ratio: 512 / 330;
+	transform: translateY(-50%) rotateX(65deg) rotateZ(-16deg);
+	transition:
+		transform 0.62s var(--ease-ui),
+		width 0.62s var(--ease-ui),
+		left 0.62s var(--ease-ui);
+	outline: 1px solid var(--hairline-2);
+	background: color-mix(in srgb, var(--page) 14%, transparent);
+	box-shadow: 0 18px 32px #10254312;
+	pointer-events: none;
+}
+.slice .plate-hour {
+	background: none;
+}
+[data-open="false"] .specimen,
+[data-preview="true"] .specimen {
+	top: 50%;
+}
+.specimen:enabled:is(:hover, :focus-visible, [aria-pressed="true"]) .slice {
+	outline: 2px solid var(--ember);
+	transform: translateY(-54%) rotateX(60deg) rotateZ(-16deg);
+}
+.specimen-name {
+	position: absolute;
+	left: 0;
+	top: 50%;
+	white-space: nowrap;
+	color: var(--ink-2);
+	background: var(--page);
+	padding: 2px 6px;
+	font-size: 13px;
+	transition: opacity 0.18s;
+}
+.specimen-name::after {
+	content: "";
+	width: clamp(12px, 2vw, 28px);
+	height: 1px;
+	position: absolute;
+	top: 50%;
+	left: 100%;
+	background: currentColor;
+}
+.specimen[aria-pressed="true"] .specimen-name {
+	color: var(--ember);
+	font-weight: 600;
+}
+[data-preview="true"] .slice {
+	width: 100%;
+	left: 0;
+	transform: translateY(-50%);
+	outline: 0;
+	background: none;
+	box-shadow: none;
+}
+[data-preview="true"] .specimen-name {
+	opacity: 0;
+}
+[data-preview="true"] .specimen {
+	pointer-events: none;
+}
+.settings h2 {
+	margin-right: auto;
+}
+.settings {
+	background: var(--page);
+	padding: 24px;
+	box-shadow: 0 0 35px 26px var(--page);
+}
+.settings header,
+.settings label,
+.bench-actions,
+.signature,
+.shelf header,
+.folio-line {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+}
+.settings h2 {
+	font-size: 23px;
+	font-weight: 600;
+	letter-spacing: -0.03em;
+}
+.settings p {
+	margin: 8px 0 18px;
+	font-size: 14px;
+	line-height: 1.7;
+	color: var(--ink-2);
+}
+.settings label {
+	min-height: 44px;
+	font-size: 14px;
+}
+.settings input[type="range"] {
+	appearance: none;
+	height: 36px;
+	background: linear-gradient(var(--hairline-2), var(--hairline-2)) center / 100% 2px no-repeat;
+	min-width: 0;
+	flex: 1;
+	cursor: ew-resize;
+}
+.settings input[type="range"]::-webkit-slider-thumb {
+	appearance: none;
+	width: 12px;
+	height: 16px;
+	border: 2px solid var(--page);
+	outline: 1px solid var(--ink-2);
+	background: var(--ink-2);
+}
+.settings [data-selected="true"] input[type="range"]::-webkit-slider-thumb {
+	background: var(--ember);
+	outline-color: var(--ember);
+}
+.settings input[type="range"]::-moz-range-thumb {
+	width: 9px;
+	height: 14px;
+	border-radius: 0;
+	background: var(--ember);
+}
+.settings output {
+	font:
+		12px var(--font-mono),
+		monospace;
+	width: 56px;
+	text-align: right;
+}
+.settings label[data-selected="true"] {
+	color: var(--ember);
+	font-weight: 600;
+}
+.settings button,
+.forward {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--ember);
+	font-size: 14px;
+	min-height: 44px;
+	white-space: nowrap;
+}
+.settings button:hover,
+.forward:hover,
+.folio-line:hover span {
+	text-decoration: underline;
+	text-underline-offset: 5px;
+}
+.bench-actions {
+	border-top: 1px solid var(--hairline-2);
+	padding-top: 9px;
+	margin-top: 16px;
+	gap: 8px;
+}
+.bench-actions svg {
+	width: 15px;
+	height: 15px;
+}
+.settings input[readonly] {
+	width: 100%;
+	font-size: 13px;
+	padding: 6px;
+	border: 1px solid var(--hairline-2);
+}
+
+.stamp {
+	display: block;
+	padding: 10px;
+	background: var(--panel);
+	mask:
+		radial-gradient(3px at 50% 0, transparent 95%, black) 0 0 / 12px 51% repeat-x,
+		radial-gradient(3px at 50% 100%, transparent 95%, black) 0 100% / 12px 51% repeat-x;
+	transition: transform 0.42s var(--ease-out);
+}
+.print {
+	display: block;
+	width: 100%;
+	aspect-ratio: 136 / 84;
+	background: var(--picture) center / cover;
+	image-rendering: pixelated;
+}
+.print-river {
+	--picture: url(/images/print-river.png);
+}
+.print-film {
+	--picture: url(/images/print-film.png);
+}
+.print-map {
+	--picture: url(/images/print-map.png);
+}
+.print-house {
+	--picture: var(--bank);
+}
+@media (hover: none) {
+	.landmark span {
+		opacity: 1;
+		transform: none;
+		font-size: 12px;
+		padding: 3px 8px;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.plate-wind > span {
+		animation: cloud-drift var(--wind) linear infinite;
+		animation-play-state: var(--drift);
+	}
+	.plate-boat > span {
+		animation: moor 4s ease-in-out infinite;
+	}
+	.plate-tide::after {
+		animation: light-on-water 3s steps(4) alternate infinite;
+	}
+}
+@keyframes light-on-water {
+	to {
+		opacity: calc(var(--glimmer) * 0.18);
+		transform: translateX(0.8%);
+	}
+}
+@media (max-width: 960px) {
+	.artboard {
+		top: calc(100% - var(--sheet) * 0.445);
+	}
+	.workbench {
+		gap: 3%;
+	}
+	.settings {
+		padding: 12px;
+	}
+}
+@media (max-width: 760px) {
+	.site-chrome[data-room="home"] .site-chrome-inner {
+		width: 90%;
+		min-height: 64px;
+	}
+	.diorama {
+		--sheet: clamp(580px, 155vw, 800px);
+		height: calc(66px + var(--sheet) * 0.47);
+	}
+	.artboard {
+		top: 66px;
+		mask-image: linear-gradient(transparent, black 10%);
+	}
+	.panorama::after {
+		background: linear-gradient(transparent 82%, var(--page));
+	}
+	.diorama[data-open="true"] {
+		height: auto;
+	}
+	[data-open="true"] .blueprint {
+		position: relative;
+	}
+	.workbench {
+		display: block;
+		padding: 75px 0 34px;
+	}
+	.explosion {
+		height: clamp(260px, 78vw, 380px);
+		max-width: 460px;
+		margin: auto;
+	}
+	.settings {
+		max-width: 460px;
+		margin: 8px auto 0;
+	}
+	.settings p {
+		margin: 0 0 10px;
+	}
+	.settings button {
+		font-size: 13px;
+	}
+	.stamp {
+		padding: 6px;
+	}
+	.peel-text {
+		right: calc(var(--corner) + 6px);
+		bottom: 12px;
+		font-size: 13px;
+	}
+	.peel-mark {
+		right: 13%;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.diorama[data-open],
+	.diorama[data-open]
+		:is(
+			.panorama,
+			.plate > span,
+			.paper-corner,
+			.peel,
+			.workbench,
+			.specimen,
+			.slice,
+			.landmark span,
+			.boat-hint
+		),
+	.stamp {
+		transition: none;
+	}
+}

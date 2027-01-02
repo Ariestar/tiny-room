@@ -1,5 +1,7 @@
 "use client";
 
+import { ArrowUpRight, ChevronLeft, ChevronRight, ChevronsLeftRight } from "lucide-react";
+import Link from "next/link";
 import { useTheme } from "next-themes";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHotkeysOptional } from "@/components/hotkeys/hotkey-provider";
@@ -240,6 +242,9 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 	);
 
 	const canvasRef = useRef<HTMLCanvasElement>(null);
+	const originalRef = useRef<HTMLDivElement>(null);
+	const [comparing, setComparing] = useState(false);
+	const [split, setSplit] = useState(48);
 	const nodeRefs = useRef<(HTMLButtonElement | null)[]>([]);
 	const isDraggingRef = useRef(false);
 	const drag = useRef({ active: false, x: 0, y: 0 });
@@ -473,6 +478,12 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 				setZoomHud(nextHud);
 			}
 			const view = getViewRect(cols / rows, imgAspect, camCur.current);
+			// Reveal the source at the exact same crop, even during pan and zoom.
+			const photo = originalRef.current;
+			if (photo) {
+				photo.style.backgroundSize = `${100 / view.vw}% ${100 / view.vh}%`;
+				photo.style.backgroundPosition = `${(-view.u0 * W) / view.vw}px ${(-view.v0 * H) / view.vh}px`;
+			}
 
 			// Sample the index plate directly onto the canvas grid: no scaled blits, no distortion.
 			if (frame) {
@@ -545,6 +556,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 				if (!el) continue;
 				const d = passageDelta(i, cursorCur.current, N);
 				if (d < WINDOW_START || d >= WINDOW_END) {
+					el.hidden = true;
 					el.style.opacity = "0";
 					el.style.pointerEvents = "none";
 					continue;
@@ -557,6 +569,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 				el.style.width = `${size}px`;
 				el.style.height = `${size}px`;
 				el.style.zIndex = i === selectedRef.current ? "12" : "10";
+				el.hidden = !s.visible || fade <= 0.2 || Boolean(originalRef.current);
 				el.style.opacity = s.visible ? fade.toFixed(2) : "0";
 				el.style.pointerEvents = s.visible && fade > 0.2 ? "auto" : "none";
 				el.style.transform = `translate3d(${s.x}px, ${s.y}px, 0) translate(-50%, -50%)`;
@@ -619,6 +632,10 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 
 		const onKey = (e: KeyboardEvent) => {
 			if (hotkeys?.open) return;
+			if (e.key === "Escape" && originalRef.current) {
+				setComparing(false);
+				return;
+			}
 			const tag = (e.target as HTMLElement | null)?.tagName;
 			if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 			if (e.key === "ArrowUp" || e.key === "=" || e.key === "+") {
@@ -699,11 +716,35 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 			className={`river-stage river-flow relative h-dvh w-screen overflow-hidden transition-opacity duration-700 ${
 				entered ? "opacity-100" : "opacity-0"
 			} ${igniting ? "river-igniting" : ""} ${stageDark ? "river-stage-dark" : "river-stage-light"}`}
+			data-comparing={comparing}
 			data-tone={stageDark ? "dark" : "auto"}
 			style={{ background: stageDark ? "#06121d" : "#f4efe3" }}
 		>
 			<canvas ref={canvasRef} className="absolute inset-0" />
-			<div className="river-vignette pointer-events-none absolute inset-0 z-[5]" />
+			{comparing && image && (
+				<div
+					className="river-print"
+					data-river-ui
+					style={{ "--divider": `${split}%` } as CSSProperties}
+				>
+					<div ref={originalRef} style={{ backgroundImage: `url(${image.src})` }} />
+					<span className="print-divider">
+						<ChevronsLeftRight size={22} />
+					</span>
+					<input
+						type="range"
+						aria-label="摄影底图与像素画对照"
+						aria-valuetext={`底图 ${split}%`}
+						min={0}
+						max={100}
+						value={split}
+						onChange={(e) => setSplit(e.target.valueAsNumber)}
+					/>
+					<p>
+						摄影底图 <span>/</span> 192 × 120 · 16 色
+					</p>
+				</div>
+			)}
 			<div className="river-grain pointer-events-none absolute inset-0 z-[6] opacity-[0.08]" />
 
 			<div className={`transition-opacity duration-700 ${entered ? "opacity-100" : "opacity-0"}`}>
@@ -711,6 +752,15 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 					active="river"
 					actions={
 						<span className="site-nav-tools" data-river-ui>
+							<button
+								type="button"
+								aria-pressed={comparing}
+								disabled={!image || !boats || loadError}
+								onClick={() => setComparing((value) => !value)}
+							>
+								{comparing ? "结束对照" : "对照原图"}
+							</button>
+							<i aria-hidden="true" />
 							<span className="site-nav-tools-readout">{zoomHud}</span>
 							<i aria-hidden="true" />
 							<button
@@ -718,17 +768,18 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 								data-river-ui
 								onClick={() => setLabelsOn((v) => !v)}
 								className={labelsOn ? "is-on" : undefined}
-								title="标题 L"
+								aria-pressed={labelsOn}
+								title="显示标题 L"
 							>
-								Aa
+								标题
 							</button>
 							<i aria-hidden="true" />
-							<button type="button" data-river-ui onClick={() => fitAll()} title="全部 1">
-								全部
+							<button type="button" data-river-ui onClick={() => fitAll()} title="全景 1">
+								全景
 							</button>
 							<i aria-hidden="true" />
 							<button type="button" data-river-ui onClick={() => fitYear()} title="年份 2">
-								年
+								年份
 							</button>
 						</span>
 					}
@@ -737,7 +788,8 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 
 			{loadError && (
 				<div className="river-error" role="alert">
-					<p>河面底图没有加载出来。</p>
+					<p>河面素材未能加载。</p>
+					<Link href="/index?type=笔记">直接浏览全部笔记</Link>
 					<button type="button" onClick={() => window.location.reload()}>
 						重新加载
 					</button>
@@ -773,29 +825,24 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 				})}
 			</div>
 
-			{nearestPost && (
-				<div
-					data-river-ui
-					className={`pointer-events-none absolute bottom-24 left-6 z-20 max-w-[300px] transition-all duration-500 md:bottom-28 md:left-8 ${
-						entered ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"
-					}`}
-				>
-					<div
-						className="note-card river-note-card"
-						style={{ "--note-accent": litHex } as CSSProperties}
+			{nearestPost && !comparing && (
+				<div data-river-ui className="reading-slip">
+					<button type="button" aria-label="上一篇" onClick={() => stepNote(-1)}>
+						<ChevronLeft size={18} />
+					</button>
+					<Link
+						href={nearestPost.permalink}
+						className="river-note-card"
+						aria-label={`阅读：${note.title}`}
 					>
-						<div className="river-note-meta">
-							<span className="river-note-year">{note.year}</span>
-							<span className="river-note-slash">/</span>
-							<span>{note.date}</span>
-						</div>
-						<div className="river-note-title">{note.title}</div>
-						<div className="river-note-tags">
-							{note.tags.slice(0, 3).map((tag) => (
-								<span key={tag}>{tag}</span>
-							))}
-						</div>
-					</div>
+						<span className="river-note-meta">
+							{note.year}.{note.date} <ArrowUpRight size={14} />
+						</span>
+						<span className="river-note-title">{note.title}</span>
+					</Link>
+					<button type="button" aria-label="下一篇" onClick={() => stepNote(1)}>
+						<ChevronRight size={18} />
+					</button>
 				</div>
 			)}
 
@@ -835,6 +882,8 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 								title={post.title}
 								onClick={() => selectIndex(i)}
 								data-on={i === nearestIndex}
+								tabIndex={i === nearestIndex ? 0 : -1}
+								aria-pressed={i === nearestIndex}
 								className="river-timeline-dot"
 								style={{ left: `${left}%`, "--dot": c } as CSSProperties}
 								aria-label={post.title}

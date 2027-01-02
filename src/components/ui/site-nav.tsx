@@ -8,12 +8,13 @@ import type { MouseEvent, ReactNode } from "react";
 import { useEffect } from "react";
 import { useHotkeysOptional } from "@/components/hotkeys/hotkey-provider";
 
-export type RoomKey = "home" | "river" | "darkroom" | "foodmap" | "reading";
+import { rooms } from "@/lib/exhibition";
 
-const ROOMS: { key: RoomKey; label: string; href: string }[] = [
-	{ key: "river", label: "笔记河", href: "/blog" },
-	{ key: "darkroom", label: "暗房", href: "/gallery" },
-	{ key: "foodmap", label: "味觉图", href: "/foodmap" },
+export type RoomKey = "home" | "river" | "darkroom" | "foodmap" | "reading" | "index" | "about";
+
+const LINKS = [
+	{ key: "index", label: "索引", href: "/index" },
+	{ key: "about", label: "关于", href: "/about" },
 ];
 
 interface Props {
@@ -43,7 +44,7 @@ export function SiteNav({
 	const router = useRouter();
 	useEffect(() => {
 		if (!hotkeys || active !== "home") return;
-		const offs = ROOMS.map((room, i) =>
+		const offs = rooms.map((room, i) =>
 			hotkeys.register(`key:${i + 1}`, () => {
 				router.push(room.href);
 				return true;
@@ -69,8 +70,8 @@ export function SiteNav({
 					</Link>
 				)}
 				{!hideLinks && (
-					<nav className="site-chrome-links" aria-label="房间">
-						{ROOMS.filter((room) => !back || room.href !== back.href).map((room) => (
+					<nav className="site-chrome-links" aria-label="主导航">
+						{LINKS.map((room) => (
 							<Link
 								key={room.key}
 								href={room.href}
