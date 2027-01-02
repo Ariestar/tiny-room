@@ -7,10 +7,14 @@ import { SiteNav } from "@/components/ui/site-nav";
 import { adaptTheme, FALLBACK, hexOf, monthDay, YEAR_THEME, yearOf } from "@/lib/river/theme";
 import { ArticleNode } from "./article-node";
 import {
+	BOAT_KINDS,
 	type BoatAssets,
+	type BoatKind,
 	type Camera,
-	getSceneCanvas,
+	getSceneIndices,
 	getViewRect,
+	INK_INDEX,
+	LIGHT_INDEX,
 	loadBoatImages,
 	loadRiverImage,
 	paletteRgb,
@@ -50,7 +54,7 @@ interface BoatCommand {
 	v: number;
 	accent: string;
 	selected: boolean;
-	skiff: boolean;
+	kind: BoatKind;
 	alpha: number;
 	phase: number;
 	index: number;
@@ -98,7 +102,7 @@ function perspectiveBoatWidth(
 ) {
 	const v = view.v0 + (y / H) * view.vh;
 	const surfaceWidth = W / view.vw;
-	return Math.round(Math.max(72, 0.467 * (v - 0.396) * surfaceWidth) / 2) * 2;
+	return Math.round(Math.max(78, 0.5 * (v - 0.396) * surfaceWidth) / 2) * 2;
 }
 
 /** Same perspective width in low-resolution canvas cells. */
@@ -110,16 +114,15 @@ function perspectiveBoatWidthCells(
 ) {
 	const v = view.v0 + (y / rows) * view.vh;
 	const surfaceWidth = cols / view.vw;
-	return Math.max(8, Math.round(0.467 * (v - 0.396) * surfaceWidth));
+	return Math.max(10, Math.round(0.5 * (v - 0.396) * surfaceWidth));
 }
 
-function getBoatSprite(assets: BoatAssets, skiff: boolean, widthCells: number, dark: boolean) {
+function getBoatSprite(assets: BoatAssets, kind: BoatKind, widthCells: number, dark: boolean) {
 	const lowWidth = Math.max(8, Math.min(112, widthCells));
-	const key = `${skiff ? "skiff" : "launch"}-${lowWidth}-${dark ? "night" : "day"}`;
+	const key = `${kind}-${lowWidth}-${dark ? "night" : "day"}`;
 	const cached = boatSpriteCache.get(key);
 	if (cached) return cached;
-	const source = skiff ? assets.skiff : assets.launch;
-	const sprite = pixelateImage(source, lowWidth, dark);
+	const sprite = pixelateImage(assets.boats[kind], lowWidth, dark);
 	boatSpriteCache.set(key, sprite);
 	return sprite;
 }
@@ -137,7 +140,7 @@ function drawBoat(
 	boats: BoatAssets,
 ) {
 	const w = perspectiveBoatWidthCells(view, cols, rows, y);
-	const sprite = getBoatSprite(boats, cmd.skiff, w, stageDark);
+	const sprite = getBoatSprite(boats, cmd.kind, w, stageDark);
 	const palette = paletteRgb(stageDark);
 	const bob = Math.round(Math.sin(time * 1.9 + cmd.phase) * (w > 28 ? 1 : w > 16 ? 0.7 : 0.35));
 	const px = Math.round(x);
@@ -151,7 +154,7 @@ function drawBoat(
 	const len = Math.hypot(dx, dy) || 1;
 	const ux = dx / len;
 	const uy = dy / len;
-	const wake = palette[7];
+	const wake = palette[LIGHT_INDEX];
 	for (let k = 0; k < 3; k++) {
 		const dist = w * 0.34 + 2 + k * 2;
 		const wx = Math.round(px + ux * dist + (k % 2 === 0 ? -1 : 1));
@@ -163,7 +166,7 @@ function drawBoat(
 	ctx.globalAlpha = 1;
 
 	const waterline = py + Math.round(h * 0.26);
-	const shadow = palette[stageDark ? 0 : 1];
+	const shadow = palette[INK_INDEX];
 	ctx.globalAlpha = cmd.alpha * (stageDark ? 0.5 : 0.32);
 	ctx.fillStyle = `rgb(${shadow[0]},${shadow[1]},${shadow[2]})`;
 	ctx.fillRect(Math.round(px - w * 0.28), waterline, Math.max(2, Math.round(w * 0.56)), 1);
@@ -387,7 +390,8 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 		const ctx = canvas.getContext("2d", { alpha: false });
 		if (!ctx) return;
 
-		const scene = getSceneCanvas(img, stageDark);
+		const scene = getSceneIndices(img);
+		const palette = paletteRgb(stageDark);
 		const imgAspect = img.width / img.height;
 		const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 		const N = posts.length;
@@ -406,6 +410,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 		let H = 0;
 		let cols = 1;
 		let rows = 1;
+		let frame: ImageData | null = null;
 		let raf = 0;
 		let last = performance.now();
 		let time = 0;
@@ -414,13 +419,14 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 		const resize = () => {
 			W = window.innerWidth;
 			H = window.innerHeight;
-			const block = W < 640 ? 4 : W < 1100 ? 5 : 6;
-			cols = Math.max(1, Math.round(W / block));
-			rows = Math.max(1, Math.round(H / block));
+			// Fixed 192-cell width matches the scene index plate one-to-one; CSS upsamples with pixelated.
+			cols = scene.w;
+			rows = Math.max(1, Math.round((cols * H) / W));
 			canvas.width = cols;
 			canvas.height = rows;
 			canvas.style.width = `${W}px`;
 			canvas.style.height = `${H}px`;
+			frame = ctx.createImageData(cols, rows);
 		};
 		resize();
 
@@ -451,24 +457,37 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 				hud = nextHud;
 				setZoomHud(nextHud);
 			}
-			const view = getViewRect(W / H, imgAspect, camCur.current);
+			const view = getViewRect(cols / rows, imgAspect, camCur.current);
+
+			// Sample the index plate directly onto the canvas grid: no scaled blits, no distortion.
+			if (frame) {
+				const data = frame.data;
+				const colSrc = new Uint16Array(cols);
+				for (let x = 0; x < cols; x++) {
+					const ix = Math.floor((view.u0 + ((x + 0.5) / cols) * view.vw) * scene.w);
+					colSrc[x] = Math.max(0, Math.min(scene.w - 1, ix));
+				}
+				let p = 0;
+				for (let y = 0; y < rows; y++) {
+					const iy = Math.max(
+						0,
+						Math.min(scene.h - 1, Math.floor((view.v0 + ((y + 0.5) / rows) * view.vh) * scene.h)),
+					);
+					const rowBase = iy * scene.w;
+					for (let x = 0; x < cols; x++) {
+						const c = palette[scene.indices[rowBase + colSrc[x]]];
+						data[p++] = c[0];
+						data[p++] = c[1];
+						data[p++] = c[2];
+						data[p++] = 255;
+					}
+				}
+				ctx.putImageData(frame, 0, 0);
+			}
 			ctx.imageSmoothingEnabled = false;
-			ctx.fillStyle = stageDark ? `rgb(${paletteRgb(true)[1].join(",")})` : "#f4efe3";
-			ctx.fillRect(0, 0, cols, rows);
-			ctx.drawImage(
-				scene,
-				view.u0 * scene.width,
-				view.v0 * scene.height,
-				view.vw * scene.width,
-				view.vh * scene.height,
-				0,
-				0,
-				cols,
-				rows,
-			);
 
 			// Drifting pixel glints on the canal, locked to the scene pixel grid.
-			const glint = paletteRgb(stageDark)[7];
+			const glint = palette[LIGHT_INDEX];
 			for (let i = 0; i < motes.length; i++) {
 				const m = motes[i];
 				const t = (m.t + time * m.speed * 6) % 1;
@@ -494,7 +513,7 @@ export function RiverScroll({ posts: rawPosts }: Props) {
 					v: uv.v,
 					accent: noteAccents[i],
 					selected: i === selectedRef.current,
-					skiff: i % 2 === 1,
+					kind: BOAT_KINDS[i % BOAT_KINDS.length],
 					alpha: fade,
 					phase: i * 0.83,
 					index: i,

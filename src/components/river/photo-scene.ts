@@ -1,6 +1,6 @@
 /**
  * Photo → indexed pixel art renderer for 笔记河.
- * One fixed, bundled source photo is sampled into a clean 18-color pixel plate.
+ * One fixed, bundled source photo is sampled into a clean 16-color pixel plate.
  * Light and dark themes share the same quantized index map, so shapes and
  * regions stay identical across themes and only the palette changes.
  */
@@ -19,58 +19,81 @@ export interface ViewRect {
 }
 
 const SOURCE = "/images/river-source.jpg";
-const SCENE_COLS = 256;
+const SCENE_COLS = 192;
+const SCENE_ROWS = 120;
 
-/** Master palette (daylight). Every scene and boat pixel is quantized to these 18 slots. */
+/** Master palette (daylight), median-cut from the source photo so hues stay faithful. */
 export const DAY_PALETTE = [
-	"#101c26",
-	"#1f3440",
-	"#2f5560",
-	"#4a7f82",
-	"#7fb0a8",
-	"#b4d4c3",
-	"#d8e0c8",
-	"#f8f2dc",
-	"#f0dfb4",
-	"#d9bd82",
-	"#b58048",
-	"#8c4a35",
-	"#5e2f2d",
-	"#332027",
-	"#657e4e",
-	"#334a37",
-	"#8d8a84",
-	"#5b5a63",
+	"#f4f1d5",
+	"#eadeaf",
+	"#dbd5b4",
+	"#a7d4c1",
+	"#d0c392",
+	"#c2ac7d",
+	"#a8a582",
+	"#85aa99",
+	"#a7805c",
+	"#8a7c66",
+	"#6d7876",
+	"#635e61",
+	"#5f4547",
+	"#423e51",
+	"#3e2737",
+	"#1a1329",
 ];
 
 /**
  * Night palette, index-for-index with DAY_PALETTE:
- * cream walls become moonlit slate, ochre roofs dim ember, greens sink into pine.
+ * each slot keeps its hue role but shifts into a moonlit slate/teal range.
  */
 export const NIGHT_PALETTE = [
-	"#03070f",
-	"#07121c",
-	"#0c1f2b",
-	"#14303c",
-	"#1e4350",
-	"#2c5a66",
-	"#3f7179",
-	"#74908f",
-	"#5c7477",
-	"#756c58",
-	"#68503d",
-	"#58372f",
-	"#362324",
-	"#19151e",
-	"#283f31",
-	"#162720",
-	"#37474c",
-	"#202c34",
+	"#8aa3a1",
+	"#6f8987",
+	"#5d7475",
+	"#356a75",
+	"#6f6a56",
+	"#635c4a",
+	"#555a4d",
+	"#2c5058",
+	"#5c4534",
+	"#4a443a",
+	"#364a4e",
+	"#33363d",
+	"#332a2d",
+	"#232433",
+	"#1d1724",
+	"#0a0c16",
 ];
 
+/** Darkest palette slot, used for sprite outlines and cast shadows. */
+export const INK_INDEX = 15;
+/** Lightest palette slot, used for wakes and water glints. */
+export const LIGHT_INDEX = 0;
+
+export const BOAT_KINDS = [
+	"launch",
+	"skiff",
+	"narrowboat",
+	"rowboat",
+	"taxi",
+	"rescue",
+	"fishing",
+] as const;
+
+export type BoatKind = (typeof BOAT_KINDS)[number];
+
+const BOAT_SOURCES: Record<BoatKind, string> = {
+	launch: "/images/boats/boat-launch.png",
+	skiff: "/images/boats/boat-skiff.png",
+	narrowboat: "/images/boats/boat-narrowboat.png",
+	rowboat: "/images/boats/boat-rowboat.png",
+	taxi: "/images/boats/boat-taxi.png",
+	rescue: "/images/boats/boat-rescue.png",
+	fishing: "/images/boats/boat-fishing.png",
+};
+
 export interface BoatAssets {
-	launch: HTMLImageElement;
-	skiff: HTMLImageElement;
+	boats: Record<BoatKind, HTMLImageElement>;
 }
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -85,7 +108,6 @@ export function paletteRgb(dark: boolean) {
 	return dark ? nightRgb : dayRgb;
 }
 
-const sceneCache = new Map<string, HTMLCanvasElement>();
 const indexCache = new WeakMap<HTMLImageElement, { w: number; h: number; indices: Uint8Array }>();
 let imagePromise: Promise<HTMLImageElement> | null = null;
 let boatPromise: Promise<BoatAssets> | null = null;
@@ -98,7 +120,7 @@ function nearestIndex(r: number, g: number, b: number) {
 		const dr = r - p[0];
 		const dg = g - p[1];
 		const db = b - p[2];
-		const d = dr * dr * 0.9 + dg * dg * 1.15 + db * db;
+		const d = dr * dr + dg * dg + db * db;
 		if (d < bestD) {
 			bestD = d;
 			best = k;
@@ -138,10 +160,15 @@ function loadImage(src: string, error: string) {
 
 export function loadBoatImages() {
 	if (boatPromise) return boatPromise;
-	boatPromise = Promise.all([
-		loadImage("/images/boats/boat-launch.png", "无法加载主船素材"),
-		loadImage("/images/boats/boat-skiff.png", "无法加载小艇素材"),
-	]).then(([launch, skiff]) => ({ launch, skiff }));
+	boatPromise = Promise.all(
+		BOAT_KINDS.map((kind) => loadImage(BOAT_SOURCES[kind], `无法加载船只素材：${kind}`)),
+	).then((images) => {
+		const boats = {} as Record<BoatKind, HTMLImageElement>;
+		BOAT_KINDS.forEach((kind, i) => {
+			boats[kind] = images[i];
+		});
+		return { boats };
+	});
 	return boatPromise;
 }
 
@@ -169,8 +196,7 @@ function cleanIndices(indices: Uint8Array, w: number, h: number) {
 	return out;
 }
 
-function sampleIndices(image: HTMLImageElement, cols: number) {
-	const rows = Math.max(1, Math.round(cols / (image.width / image.height)));
+function sampleIndices(image: HTMLImageElement, cols: number, rows: number) {
 	const sample = document.createElement("canvas");
 	sample.width = cols;
 	sample.height = rows;
@@ -184,47 +210,21 @@ function sampleIndices(image: HTMLImageElement, cols: number) {
 	for (let i = 0, p = 0; i < raw.length; i++, p += 4) {
 		raw[i] = nearestIndex(data[p], data[p + 1], data[p + 2]);
 	}
-	return { w: cols, h: rows, indices: cleanIndices(raw, cols, rows) };
+	const cleaned = cleanIndices(raw, cols, rows);
+	// A second pass removes the small speckles left after isolated-pixel cleanup.
+	return { w: cols, h: rows, indices: cleanIndices(cleaned, cols, rows) };
 }
 
-function indicesToCanvas(indices: Uint8Array, w: number, h: number, dark: boolean) {
-	const canvas = document.createElement("canvas");
-	canvas.width = w;
-	canvas.height = h;
-	const ctx = canvas.getContext("2d");
-	if (!ctx) return canvas;
-	const image = ctx.createImageData(w, h);
-	const palette = paletteRgb(dark);
-	for (let i = 0, p = 0; i < indices.length; i++, p += 4) {
-		const c = palette[indices[i]];
-		image.data[p] = c[0];
-		image.data[p + 1] = c[1];
-		image.data[p + 2] = c[2];
-		image.data[p + 3] = 255;
-	}
-	ctx.putImageData(image, 0, 0);
-	return canvas;
-}
-
-function sceneIndices(image: HTMLImageElement) {
+/** The fixed low-resolution index plate shared by both themes. */
+export function getSceneIndices(image: HTMLImageElement) {
 	const cached = indexCache.get(image);
 	if (cached) return cached;
-	const built = sampleIndices(image, SCENE_COLS);
+	const built = sampleIndices(image, SCENE_COLS, SCENE_ROWS);
 	indexCache.set(image, built);
 	return built;
 }
 
-export function getSceneCanvas(image: HTMLImageElement, dark: boolean) {
-	const key = dark ? "night" : "day";
-	const cached = sceneCache.get(key);
-	if (cached) return cached;
-	const { w, h, indices } = sceneIndices(image);
-	const canvas = indicesToCanvas(indices, w, h, dark);
-	sceneCache.set(key, canvas);
-	return canvas;
-}
-
-/** Downsample a transparent cutout into a palette-locked pixel sprite with a 1px ink outline. */
+/** Downsample a transparent cutout into a palette-locked pixel sprite. */
 export function pixelateImage(source: HTMLImageElement, width: number, dark: boolean) {
 	const w = Math.max(6, width);
 	const h = Math.max(4, Math.round((w * source.height) / source.width));
@@ -238,41 +238,13 @@ export function pixelateImage(source: HTMLImageElement, width: number, dark: boo
 	ctx.drawImage(source, 0, 0, w, h);
 	const image = ctx.getImageData(0, 0, w, h);
 	const data = image.data;
-	const indices = new Int16Array(w * h).fill(-1);
-	for (let i = 0, p = 0; i < indices.length; i++, p += 4) {
+	const palette = paletteRgb(dark);
+	for (let i = 0, p = 0; i < w * h; i++, p += 4) {
 		if (data[p + 3] < 128) {
 			data[p + 3] = 0;
 			continue;
 		}
-		indices[i] = nearestIndex(data[p], data[p + 1], data[p + 2]);
-	}
-	const outline = new Uint8Array(w * h);
-	if (w >= 14) {
-		for (let y = 0; y < h; y++) {
-			for (let x = 0; x < w; x++) {
-				const i = y * w + x;
-				if (indices[i] < 0) continue;
-				const edge =
-					x === 0 ||
-					y === 0 ||
-					x === w - 1 ||
-					y === h - 1 ||
-					indices[i - 1] < 0 ||
-					indices[i + 1] < 0 ||
-					indices[i - w] < 0 ||
-					indices[i + w] < 0;
-				if (edge) outline[i] = 1;
-			}
-		}
-	}
-	const palette = paletteRgb(dark);
-	for (let i = 0, p = 0; i < indices.length; i++, p += 4) {
-		const index = indices[i];
-		if (index < 0) {
-			data[p + 3] = 0;
-			continue;
-		}
-		const c = palette[outline[i] ? 0 : index];
+		const c = palette[nearestIndex(data[p], data[p + 1], data[p + 2])];
 		data[p] = c[0];
 		data[p + 1] = c[1];
 		data[p + 2] = c[2];
