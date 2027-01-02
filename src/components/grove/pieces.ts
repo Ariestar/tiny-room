@@ -276,11 +276,13 @@ export class TypeField {
 		private artEmber: string,
 		private reduced: boolean,
 		private serifStack: string,
+		private options: { chars?: string[]; strength?: number; gap?: number } = {},
 	) {
 		const random = randomFor(seed, 97);
+		const vocabulary = options.chars?.length ? options.chars : FIELD_CHARS;
 		for (let i = 0; i < 360; i++) {
 			this.templates.push({
-				char: FIELD_CHARS[Math.floor(random() * FIELD_CHARS.length)],
+				char: vocabulary[Math.floor(random() * vocabulary.length)],
 				scale: 0.82 + random() * 0.3,
 				serif: random() < 0.58,
 				weight: random() < 0.35 ? 600 : 400,
@@ -294,7 +296,10 @@ export class TypeField {
 		if (width === this.width && height === this.height && this.cells.length) return;
 		this.width = width;
 		this.height = height;
-		const spacing = Math.max(25, Math.min(38, Math.sqrt((width * height) / 280)));
+		const spacing = Math.max(
+			25,
+			Math.min(60, Math.sqrt((width * height) / 280) * (this.options.gap ?? 1)),
+		);
 		const cols = Math.max(5, Math.floor(width / spacing));
 		const rows = Math.max(5, Math.floor(height / spacing));
 		const offsetX = (width - (cols - 1) * spacing) / 2;
@@ -351,7 +356,10 @@ export class TypeField {
 				}
 			}
 			const fadeIn = Math.min(1, Math.max(0, (elapsed - (1 - cell.reveal) * 0.75) / 0.6));
-			const alpha = Math.min(1, (0.18 + Math.abs(wave) * 0.42 + lift * 0.62) * fadeIn);
+			const alpha = Math.min(
+				1,
+				(0.18 + Math.abs(wave) * 0.42 + lift * 0.62) * fadeIn * (this.options.strength ?? 1),
+			);
 			if (alpha <= 0.01) continue;
 			ctx.save();
 			ctx.translate(cell.x + dx, cell.y + dy);

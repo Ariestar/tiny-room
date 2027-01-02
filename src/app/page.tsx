@@ -1,6 +1,5 @@
 import { MoveRight } from "lucide-react";
 import Link from "next/link";
-import { TypeGrove } from "@/components/grove/type-grove";
 import { Exhibition } from "@/components/home/exhibition";
 import { Riverbank } from "@/components/home/riverbank";
 import { SiteNav } from "@/components/ui/site-nav";
@@ -18,7 +17,6 @@ export default function HomePage() {
 				<Riverbank />
 				<div className="folio">
 					<Exhibition />
-					<TypeGrove />
 					{posts.length > 0 && (
 						<section className="shelf">
 							<header>
@@ -44,9 +42,14 @@ export default function HomePage() {
 					)}
 					<footer className="folio-end">
 						<span lang="en">Tiny Room</span>
-						<Link href="/index" className="forward">
-							全部作品与笔记 <MoveRight size={17} />
-						</Link>
+						<div className="folio-end-links">
+							<Link href="/grove" className="forward">
+								生成实验 <MoveRight size={15} />
+							</Link>
+							<Link href="/index" className="forward">
+								全部作品与笔记 <MoveRight size={17} />
+							</Link>
+						</div>
 					</footer>
 				</div>
 			</main>

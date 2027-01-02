@@ -263,3 +263,36 @@
 		transition: none;
 	}
 }
+
+.archive-field {
+	position: fixed;
+	inset: 0;
+	z-index: -1;
+	pointer-events: none;
+	overflow: hidden;
+}
+.archive-field canvas {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+.listing {
+	position: relative;
+	isolation: isolate;
+}
+.folio-end-links {
+	display: flex;
+	align-items: center;
+	gap: 28px;
+}
+
+@media (max-width: 620px) {
+	.folio-end {
+		flex-wrap: wrap;
+		gap: 14px;
+	}
+	.folio-end-links {
+		gap: 18px;
+		flex-wrap: wrap;
+	}
+}
