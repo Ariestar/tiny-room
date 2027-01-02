@@ -13,6 +13,7 @@ import "@/styles/studio.css";
 import "@/styles/catalog.css";
 import "@/styles/letterpress.css";
 import "@/styles/rooms.css";
+import "@/styles/responsive.css";
 
 const sans = Inter({
 	variable: "--font-sans",
@@ -30,6 +31,12 @@ const serif = Noto_Serif_SC({
 	variable: "--font-serif",
 	display: "swap",
 });
+
+export const viewport: import("next").Viewport = {
+	width: "device-width",
+	initialScale: 1,
+	viewportFit: "cover",
+};
 
 export const metadata: Metadata = {
 	title: { default: "Tiny Room", template: "%s | Tiny Room" },

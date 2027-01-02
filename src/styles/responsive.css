@@ -1,0 +1,51 @@
+/* Shared responsive contract: fluid gutters, one folio width, safe overflow and touch defaults. */
+:root {
+	--gutter: clamp(16px, 5vw, 36px);
+	--folio-width: min(calc(100% - var(--gutter) * 2), 1080px);
+	--tap-size: 44px;
+	--chrome-height: clamp(64px, 5vw, 76px);
+}
+html {
+	-webkit-text-size-adjust: 100%;
+	overflow-x: clip;
+}
+body {
+	min-width: 0;
+	overflow-x: clip;
+}
+main,
+article,
+section,
+aside,
+header,
+footer,
+nav,
+figure,
+[class] {
+	min-width: 0;
+}
+img,
+svg,
+canvas,
+video {
+	max-width: 100%;
+}
+:where(a, button, input, select, textarea, [role="button"]) {
+	touch-action: manipulation;
+}
+@media (pointer: coarse) {
+	:where(a, button, [role="button"]) {
+		-webkit-tap-highlight-color: transparent;
+	}
+}
+.site-chrome {
+	padding-left: env(safe-area-inset-left);
+	padding-right: env(safe-area-inset-right);
+}
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		scroll-behavior: auto;
+	}
+}

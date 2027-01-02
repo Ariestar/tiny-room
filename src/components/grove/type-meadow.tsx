@@ -44,7 +44,6 @@ export function TypeMeadow({
 		const ctx = canvas.getContext("2d");
 		if (!ctx) return;
 		const vocab = [...new Set(words.trim() || DEFAULT_WORDS)];
-		const random = seeded(words.length * 131 + 29);
 		const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 		const pointer = { active: false, x: 0, y: 0 };
 		let gust = 0;
@@ -74,7 +73,6 @@ export function TypeMeadow({
 				};
 			});
 			blades.sort((a, b) => a.factor - b.factor);
-			void random;
 		};
 		const resize = () => {
 			const rect = root.getBoundingClientRect();
@@ -118,6 +116,7 @@ export function TypeMeadow({
 			ctx.lineCap = "round";
 			ctx.textAlign = "center";
 			ctx.textBaseline = "middle";
+			const ground = height - 6;
 			for (const blade of blades) {
 				const baseX = blade.x * width;
 				const bladeH = height * (0.3 + blade.factor * 0.66);
@@ -139,14 +138,14 @@ export function TypeMeadow({
 				}
 				const bend = (blade.lean + sway + gust * 0.42 + push) * bladeH * 0.42;
 				const tipX = baseX + bend;
-				const tipY = height - bladeH * (1 - lift);
+				const tipY = ground - bladeH * (1 - lift);
 				const ctrlX = baseX + bend * 0.32;
-				const ctrlY = height - bladeH * 0.58;
+				const ctrlY = ground - bladeH * 0.58;
 				ctx.strokeStyle = palette.ink;
 				ctx.globalAlpha = 0.1 + blade.factor * 0.18;
 				ctx.lineWidth = 0.55 + blade.factor * 0.55;
 				ctx.beginPath();
-				ctx.moveTo(baseX, height + 2);
+				ctx.moveTo(baseX, ground);
 				ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
 				ctx.stroke();
 				const count = blade.chars.length;
@@ -154,9 +153,9 @@ export function TypeMeadow({
 					const t = count === 1 ? 0.92 : 0.48 + (i / (count - 1)) * 0.48;
 					const inv = 1 - t;
 					const x = inv * inv * baseX + 2 * inv * t * ctrlX + t * t * tipX;
-					const y = inv * inv * (height + 2) + 2 * inv * t * ctrlY + t * t * tipY;
+					const y = inv * inv * ground + 2 * inv * t * ctrlY + t * t * tipY;
 					const dx = 2 * inv * (ctrlX - baseX) + 2 * t * (tipX - ctrlX);
-					const dy = 2 * inv * (ctrlY - height) + 2 * t * (tipY - ctrlY);
+					const dy = 2 * inv * (ctrlY - ground) + 2 * t * (tipY - ctrlY);
 					const angle = Math.atan2(dy, dx);
 					ctx.save();
 					ctx.translate(x, y);

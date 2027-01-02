@@ -13,6 +13,7 @@ import {
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from "react";
+import { SignatureTitle } from "@/components/ui/signature-title";
 import { Postcard } from "./postcard";
 import {
 	type Layer,
@@ -23,7 +24,6 @@ import {
 	type Scenery,
 	serializeScene,
 } from "./scenery";
-import { SignatureTitle } from "./signature-title";
 
 const storageKey = "tiny-room:shore:v1";
 
@@ -345,7 +345,7 @@ export function Riverbank() {
 			</section>
 			<header className="signature folio">
 				<div>
-					<SignatureTitle />
+					<SignatureTitle prefix="你好，我是" linked />
 					<p>
 						我把笔记放进河里，把照片装回胶卷，
 						<wbr />

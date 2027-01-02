@@ -15,19 +15,28 @@ interface Particle {
 	ember: boolean;
 }
 
+interface Props {
+	prefix: string;
+	suffix?: string;
+	linked?: boolean;
+}
+
 /** The author's name sheds and gathers its own letters under the pointer. */
-export function SignatureTitle() {
+export function SignatureTitle({ prefix, suffix = "。", linked = false }: Props) {
 	const wrapRef = useRef<HTMLSpanElement>(null);
-	const linkRef = useRef<HTMLAnchorElement>(null);
+	const nameRef = useRef<HTMLElement | null>(null);
+	const setRef = (el: HTMLElement | null) => {
+		nameRef.current = el;
+	};
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const palette = useArtPalette(wrapRef);
 	const paletteRef = useRef(palette);
 	paletteRef.current = palette;
 
 	useEffect(() => {
-		const link = linkRef.current;
+		const name = nameRef.current;
 		const canvas = canvasRef.current;
-		if (!link || !canvas) return;
+		if (!name || !canvas) return;
 		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 		const ctx = canvas.getContext("2d");
 		if (!ctx) return;
@@ -40,7 +49,7 @@ export function SignatureTitle() {
 		const pad = 6;
 		let dpr = 1;
 		const build = () => {
-			const rect = link.getBoundingClientRect();
+			const rect = name.getBoundingClientRect();
 			const width = Math.max(1, Math.round(rect.width)) + pad * 2;
 			const height = Math.max(1, Math.round(rect.height)) + pad * 2;
 			dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -48,7 +57,7 @@ export function SignatureTitle() {
 			canvas.height = Math.round(height * dpr);
 			canvas.style.width = `${width}px`;
 			canvas.style.height = `${height}px`;
-			const style = getComputedStyle(link);
+			const style = getComputedStyle(name);
 			ink = style.color;
 			ember = paletteRef.current?.ember ?? "#b25a34";
 			const off = document.createElement("canvas");
@@ -113,7 +122,7 @@ export function SignatureTitle() {
 		const onEnter = () => {
 			active = true;
 			build();
-			link.classList.add("is-dissolving");
+			name.classList.add("is-dissolving");
 			if (!raf) raf = requestAnimationFrame(frame);
 		};
 		const onMove = (event: PointerEvent) => {
@@ -125,34 +134,40 @@ export function SignatureTitle() {
 			active = false;
 			cancelAnimationFrame(raf);
 			raf = 0;
-			link.classList.remove("is-dissolving");
+			name.classList.remove("is-dissolving");
 			ctx.setTransform(1, 0, 0, 1, 0, 0);
 			ctx.clearRect(0, 0, canvas.width, canvas.height);
 		};
-		link.addEventListener("pointerenter", onEnter);
-		link.addEventListener("pointermove", onMove);
-		link.addEventListener("pointerleave", onLeave);
-		link.addEventListener("blur", onLeave);
+		name.addEventListener("pointerenter", onEnter);
+		name.addEventListener("pointermove", onMove);
+		name.addEventListener("pointerleave", onLeave);
+		name.addEventListener("blur", onLeave);
 		return () => {
 			cancelAnimationFrame(raf);
-			link.classList.remove("is-dissolving");
-			link.removeEventListener("pointerenter", onEnter);
-			link.removeEventListener("pointermove", onMove);
-			link.removeEventListener("pointerleave", onLeave);
-			link.removeEventListener("blur", onLeave);
+			name.classList.remove("is-dissolving");
+			name.removeEventListener("pointerenter", onEnter);
+			name.removeEventListener("pointermove", onMove);
+			name.removeEventListener("pointerleave", onLeave);
+			name.removeEventListener("blur", onLeave);
 		};
 	}, []);
 
 	return (
 		<h1>
-			你好，我是{" "}
+			{prefix}{" "}
 			<span ref={wrapRef} className="signature-name-wrap">
-				<Link ref={linkRef} href="/about" lang="en" className="signature-name">
-					Ariestar
-				</Link>
+				{linked ? (
+					<Link ref={setRef} href="/about" lang="en" className="signature-name">
+						Ariestar
+					</Link>
+				) : (
+					<span ref={setRef} lang="en" className="signature-name">
+						Ariestar
+					</span>
+				)}
 				<canvas ref={canvasRef} className="signature-particles" />
 			</span>
-			。
+			{suffix}
 		</h1>
 	);
 }

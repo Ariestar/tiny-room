@@ -49,15 +49,12 @@ body {
 	letter-spacing: -0.035em;
 	text-wrap: balance;
 }
-.signature h1 a,
-.colophon :where(h1) em {
+.signature-name {
+	position: relative;
+	display: inline-block;
 	font: italic 400 1.48em / 0.9 var(--display);
 	letter-spacing: -0.025em;
 	color: var(--ember);
-}
-.signature h1 a {
-	position: relative;
-	display: inline-block;
 }
 .signature h1 a::after {
 	content: "";
@@ -531,7 +528,7 @@ body:has(.mailroom[open]) {
 	.write-card > span:last-child svg {
 		display: none;
 	}
-	.signature h1 a {
+	.signature-name {
 		font-size: 1.38em;
 	}
 	.mail-art {

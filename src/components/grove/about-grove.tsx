@@ -44,7 +44,7 @@ export function AboutGrove() {
 			canvas.height = Math.round(h * dpr);
 			unit = Math.min((width * 0.86) / 98, (height * 0.86) / (tree.height * 1.08));
 			cx = width / 2;
-			cy = height * 0.94;
+			cy = height - 8;
 		};
 		const locate = (event: PointerEvent) => {
 			const rect = canvas.getBoundingClientRect();

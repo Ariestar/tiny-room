@@ -1,6 +1,7 @@
 import { ArrowUpRight, MoveRight } from "lucide-react";
 import Link from "next/link";
 import { AboutGrove } from "@/components/grove/about-grove";
+import { SignatureTitle } from "@/components/ui/signature-title";
 import { SiteNav } from "@/components/ui/site-nav";
 
 export const metadata = { title: "关于" };
@@ -11,9 +12,7 @@ export default function AboutPage() {
 			<SiteNav active="about" />
 			<main className="colophon">
 				<div className="colophon-body">
-					<h1>
-						我是 <em lang="en">Ariestar</em>。
-					</h1>
+					<SignatureTitle prefix="我是" />
 					<p>Tiny Room 是我在网上搭的一间小屋。我在这里写代码、做交互，也放些照片和学习笔记。</p>
 					<p>
 						我一直想试试，文章目录能不能是一条河？于是有了<Link href="/blog">笔记河</Link>
