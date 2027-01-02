@@ -147,7 +147,8 @@ function drawBoat(
 	const py = Math.round(y + bob);
 	const h = Math.max(4, Math.round((w * sprite.height) / sprite.width));
 
-	const trailing = riverPoint(Math.min(1, cmd.t + 0.008));
+	// Bows face left, so the wake trails behind the stern toward the upper right.
+	const trailing = riverPoint(Math.max(0, cmd.t - 0.008));
 	const sp = projectPoint(trailing.u, trailing.v, view, cols, rows);
 	const dx = sp.x - x;
 	const dy = sp.y - y;
