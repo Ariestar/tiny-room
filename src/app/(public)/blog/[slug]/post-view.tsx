@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowUp } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type MouseEvent, useCallback, useEffect, useRef, useState } from "react";
+import { ArticleCurrent } from "@/components/blog/article-current";
 import { MdxContent } from "@/components/blog/mdx-content";
 import { TypeProof } from "@/components/blog/type-proof";
 import { useHotkeysOptional } from "@/components/hotkeys/hotkey-provider";
@@ -138,6 +139,7 @@ export function PostView({ post }: Props) {
 
 				<article className="post-paper">
 					<header className="post-header">
+						<ArticleCurrent title={post.title} tags={post.tags} />
 						<div className="post-meta">
 							{post.created && <time dateTime={post.created}>{formatDate(post.created)}</time>}
 							<span>{minutes} 分钟阅读</span>

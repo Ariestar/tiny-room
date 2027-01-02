@@ -42,14 +42,9 @@ export default function HomePage() {
 					)}
 					<footer className="folio-end">
 						<span lang="en">Tiny Room</span>
-						<div className="folio-end-links">
-							<Link href="/grove" className="forward">
-								生成实验 <MoveRight size={15} />
-							</Link>
-							<Link href="/index" className="forward">
-								全部作品与笔记 <MoveRight size={17} />
-							</Link>
-						</div>
+						<Link href="/index" className="forward">
+							全部作品与笔记 <MoveRight size={17} />
+						</Link>
 					</footer>
 				</div>
 			</main>

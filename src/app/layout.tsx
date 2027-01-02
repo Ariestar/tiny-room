@@ -13,7 +13,6 @@ import "@/styles/studio.css";
 import "@/styles/catalog.css";
 import "@/styles/letterpress.css";
 import "@/styles/rooms.css";
-import "@/styles/grove.css";
 
 const sans = Inter({
 	variable: "--font-sans",

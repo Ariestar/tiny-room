@@ -20,6 +20,10 @@ export function Collection({ items }: { items: Exhibit[] }) {
 				.includes(query.trim().toLowerCase()),
 	);
 
+	function echo(title: string, tags: string) {
+		window.dispatchEvent(new CustomEvent("archive:echo", { detail: title + tags }));
+	}
+
 	function filter(nextType: string, text: string) {
 		setQuery(text);
 		const url = new URL(location.href);
@@ -75,7 +79,15 @@ export function Collection({ items }: { items: Exhibit[] }) {
 				<ul className="records">
 					{results.map(({ href, title, action, type: kind, date, art }) => (
 						<li key={href}>
-							<Link href={href} prefetch={false} className="record">
+							<Link
+								href={href}
+								prefetch={false}
+								className="record"
+								onPointerEnter={() => echo(title, action)}
+								onPointerLeave={() => echo("", "")}
+								onFocus={() => echo(title, action)}
+								onBlur={() => echo("", "")}
+							>
 								<span className="record-meta">
 									{art ? (
 										<span className={`print print-${art}`} />

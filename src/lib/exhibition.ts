@@ -47,13 +47,7 @@ export function getExhibits(
 			art: "house",
 		},
 		...rooms,
-		{
-			href: "/grove",
-			title: "字林 · 字流 · 字阵",
-			action: "随种子变化的生成艺术",
-			type: "实验",
-			art: "grove",
-		},
+
 		...posts.map(({ permalink, title, created, tags }) => ({
 			href: permalink,
 			title,

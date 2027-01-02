@@ -101,6 +101,7 @@ export class TypeCurrent {
 		private ink: string,
 		private artEmber: string,
 		private reduced: boolean,
+		private options: { chars?: string[]; strength?: number; density?: number } = {},
 	) {
 		this.phase = normalizeSeed(seed) * 0.013;
 		this.seed = normalizeSeed(seed);
@@ -118,11 +119,15 @@ export class TypeCurrent {
 		this.trail.width = Math.round(width * dpr);
 		this.trail.height = Math.round(height * dpr);
 		this.random = randomFor(this.seed, 41);
-		const count = Math.max(140, Math.min(320, Math.round((width * height) / 1500)));
+		const count = Math.max(
+			100,
+			Math.min(320, Math.round(((width * height) / 1500) * (this.options.density ?? 1))),
+		);
 		this.particles = Array.from({ length: count }, () => this.spawn());
 		const margin = Math.min(width, height) * 0.1;
 		const scale = Math.min(1.25, Math.max(0.82, Math.min(width, height) / 520));
-		this.glyphs = FLOW_CHARS.map((char, i) => ({
+		const glyphChars = this.options.chars?.length ? this.options.chars.slice(0, 12) : FLOW_CHARS;
+		this.glyphs = glyphChars.map((char, i) => ({
 			x: margin + this.random() * (width - margin * 2),
 			y: margin + this.random() * (height - margin * 2),
 			char,
@@ -171,7 +176,10 @@ export class TypeCurrent {
 				Object.assign(p, this.spawn());
 				continue;
 			}
-			trail.strokeStyle = rgba(p.ember ? this.artEmber : this.ink, p.alpha);
+			trail.strokeStyle = rgba(
+				p.ember ? this.artEmber : this.ink,
+				p.alpha * (this.options.strength ?? 1),
+			);
 			trail.lineWidth = p.width;
 			trail.beginPath();
 			trail.moveTo(p.px, p.py);
@@ -276,7 +284,7 @@ export class TypeField {
 		private artEmber: string,
 		private reduced: boolean,
 		private serifStack: string,
-		private options: { chars?: string[]; strength?: number; gap?: number } = {},
+		private options: { chars?: string[]; strength?: number; gap?: number; lift?: number } = {},
 	) {
 		const random = randomFor(seed, 97);
 		const vocabulary = options.chars?.length ? options.chars : FIELD_CHARS;
@@ -358,7 +366,9 @@ export class TypeField {
 			const fadeIn = Math.min(1, Math.max(0, (elapsed - (1 - cell.reveal) * 0.75) / 0.6));
 			const alpha = Math.min(
 				1,
-				(0.18 + Math.abs(wave) * 0.42 + lift * 0.62) * fadeIn * (this.options.strength ?? 1),
+				(0.18 + Math.abs(wave) * 0.42 + lift * 0.62 * (this.options.lift ?? 1)) *
+					fadeIn *
+					(this.options.strength ?? 1),
 			);
 			if (alpha <= 0.01) continue;
 			ctx.save();
