@@ -20,8 +20,15 @@ export function Collection({ items }: { items: Exhibit[] }) {
 				.includes(query.trim().toLowerCase()),
 	);
 
-	function echo(title: string, tags: string) {
-		window.dispatchEvent(new CustomEvent("archive:echo", { detail: title + tags }));
+	function echo(element: HTMLElement | null, text = "") {
+		let x = 0.5;
+		let y = 0.4;
+		if (element) {
+			const rect = element.getBoundingClientRect();
+			x = (rect.left + rect.width * 0.42) / Math.max(1, window.innerWidth);
+			y = (rect.top + rect.height / 2) / Math.max(1, window.innerHeight);
+		}
+		window.dispatchEvent(new CustomEvent("archive:echo", { detail: { text, x, y } }));
 	}
 
 	function filter(nextType: string, text: string) {
@@ -83,10 +90,10 @@ export function Collection({ items }: { items: Exhibit[] }) {
 								href={href}
 								prefetch={false}
 								className="record"
-								onPointerEnter={() => echo(title, action)}
-								onPointerLeave={() => echo("", "")}
-								onFocus={() => echo(title, action)}
-								onBlur={() => echo("", "")}
+								onPointerEnter={(event) => echo(event.currentTarget, title + action)}
+								onPointerLeave={(event) => echo(event.currentTarget, "")}
+								onFocus={(event) => echo(event.currentTarget, title + action)}
+								onBlur={(event) => echo(event.currentTarget, "")}
 							>
 								<span className="record-meta">
 									{art ? (

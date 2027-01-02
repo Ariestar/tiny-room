@@ -34,6 +34,12 @@ export function PostView({ post }: Props) {
 	const [activeId, setActiveId] = useState("");
 	const pctRef = useRef(-1);
 	const minutes = Math.max(1, post.readingTime ?? 1);
+	const texture =
+		/计算机|网络|git|linux|vim|obsidian|scoop|终端|网盘|算法|二叉树|行列式|线性代数|数学|部署|插件|npm|openlist|tmux|机器学习|computer|服务器|穿透|快捷键|ruleset|软件|ai/i.test(
+			`${post.title} ${post.tags.join(" ")}`,
+		)
+			? "grid"
+			: "flow";
 	const { toc } = post;
 	const hasToc = toc.length >= 2;
 
@@ -144,7 +150,7 @@ export function PostView({ post }: Props) {
 							{post.created && <time dateTime={post.created}>{formatDate(post.created)}</time>}
 							<span>{minutes} 分钟阅读</span>
 						</div>
-						<h1 className="post-title">{post.title}</h1>
+						<h1 className={`post-title texture-${texture}`}>{post.title}</h1>
 						{post.description && <p className="post-desc">{post.description}</p>}
 						{post.tags.length > 0 && (
 							<div className="post-tags">

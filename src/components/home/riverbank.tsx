@@ -23,6 +23,7 @@ import {
 	type Scenery,
 	serializeScene,
 } from "./scenery";
+import { SignatureTitle } from "./signature-title";
 
 const storageKey = "tiny-room:shore:v1";
 
@@ -344,13 +345,7 @@ export function Riverbank() {
 			</section>
 			<header className="signature folio">
 				<div>
-					<h1>
-						你好，我是{" "}
-						<Link href="/about" lang="en">
-							Ariestar
-						</Link>
-						。
-					</h1>
+					<SignatureTitle />
 					<p>
 						我把笔记放进河里，把照片装回胶卷，
 						<wbr />

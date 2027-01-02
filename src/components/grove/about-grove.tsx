@@ -1,28 +1,27 @@
 "use client";
 
-import { useTheme } from "next-themes";
 import { useEffect, useRef } from "react";
+import { useArtPalette } from "./art-palette";
 import { generateTree, growthProgress, swayPoint } from "./tree";
+import { TypeMeadow } from "./type-meadow";
 
 const LEAF_CHARS = [..."字林河流暗房光纸书山风雨夜梦花月屋影味觉路径写读"];
 
 /** The about page grows its own typographic tree, seeded from the room's name. */
 export function AboutGrove() {
-	const { resolvedTheme } = useTheme();
 	const rootRef = useRef<HTMLDivElement>(null);
 	const canvasRef = useRef<HTMLCanvasElement>(null);
+	const palette = useArtPalette(rootRef);
 
 	useEffect(() => {
 		const root = rootRef.current;
 		const canvas = canvasRef.current;
-		if (!root || !canvas || !resolvedTheme) return;
+		if (!root || !canvas || !palette) return;
 		const ctx = canvas.getContext("2d");
 		if (!ctx) return;
-		const style = getComputedStyle(root);
-		const ink = style.getPropertyValue("--ink").trim() || "#193347";
-		const serif = style.getPropertyValue("--font-serif").trim() || '"Noto Serif SC", serif';
-		const darkRoam = resolvedTheme === "dark";
-		const artEmber = darkRoam ? "#f1b36c" : "#b25a34";
+		const ink = palette.ink;
+		const serif = palette.serif;
+		const artEmber = palette.ember;
 		const tree = generateTree(416);
 		const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 		const pointer = { active: false, x: 0.5 };
@@ -72,13 +71,13 @@ export function AboutGrove() {
 				sunY,
 				sunRadius,
 			);
-			glow.addColorStop(0, `rgba(243, 158, 93, ${darkRoam ? 0.34 : 0.18})`);
-			glow.addColorStop(1, `rgba(201, 88, 52, ${darkRoam ? 0.09 : 0.06})`);
+			glow.addColorStop(0, palette.sunCore);
+			glow.addColorStop(1, palette.sunEdge);
 			ctx.fillStyle = glow;
 			ctx.beginPath();
 			ctx.arc(sunX, sunY, sunRadius, 0, Math.PI * 2);
 			ctx.fill();
-			ctx.globalAlpha = darkRoam ? 0.28 : 0.2;
+			ctx.globalAlpha = palette.ring;
 			ctx.strokeStyle = artEmber;
 			ctx.lineWidth = 1;
 			ctx.beginPath();
@@ -194,11 +193,12 @@ export function AboutGrove() {
 			intersection.disconnect();
 			window.removeEventListener("pointermove", locate);
 		};
-	}, [resolvedTheme]);
+	}, [palette]);
 
 	return (
 		<div ref={rootRef} className="colophon-tree" aria-hidden="true">
 			<canvas ref={canvasRef} />
+			<TypeMeadow words="字林河光书山风雨夜梦花月屋影味觉路径写读" className="meadow-about" />
 		</div>
 	);
 }

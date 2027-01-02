@@ -1,8 +1,8 @@
 "use client";
 
-import { useTheme } from "next-themes";
 import { useEffect, useRef } from "react";
 import { supportsHtmlInCanvas } from "@/components/blog/canvas-stage";
+import { useArtPalette } from "@/components/grove/art-palette";
 import { TypeCurrent } from "@/components/grove/pieces";
 
 function hashText(text: string) {
@@ -13,16 +13,16 @@ function hashText(text: string) {
 
 /** Each note opens inside its own ink current; the title's characters drift through it. */
 export function ArticleCurrent({ title, tags }: { title: string; tags: string[] }) {
-	const { resolvedTheme } = useTheme();
 	const rootRef = useRef<HTMLDivElement>(null);
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const layerRef = useRef<HTMLDivElement>(null);
+	const palette = useArtPalette(rootRef);
 
 	useEffect(() => {
 		const root = rootRef.current;
 		const canvas = canvasRef.current;
 		const layer = layerRef.current;
-		if (!root || !canvas || !layer || !resolvedTheme) return;
+		if (!root || !canvas || !layer || !palette) return;
 		const native = supportsHtmlInCanvas();
 		if (native) canvas.setAttribute("content", "drawable");
 		const ctx = canvas.getContext("2d") as
@@ -32,10 +32,9 @@ export function ArticleCurrent({ title, tags }: { title: string; tags: string[] 
 			| null;
 		if (!ctx) return;
 		const useHtml = native && typeof ctx.drawElementImage === "function";
-		const style = getComputedStyle(root);
-		const ink = style.getPropertyValue("--ink").trim() || "#193347";
-		const ember = resolvedTheme === "dark" ? "#f1b36c" : "#b25a34";
-		const serif = style.getPropertyValue("--font-serif").trim() || '"Noto Serif SC", serif';
+		const ink = palette.ink;
+		const ember = palette.ember;
+		const serif = palette.serif;
 		const opening = [
 			...new Set(
 				(title + tags.join("")).replace(/[\s#·,，。!?！？:：/\\()[\]（）《》“”"'`-]/g, ""),
@@ -94,6 +93,35 @@ export function ArticleCurrent({ title, tags }: { title: string; tags: string[] 
 			pointer.active = true;
 			pointer.x = Math.max(0, Math.min(1, x));
 			pointer.y = Math.max(0, Math.min(1, y));
+		};
+		const header = root.parentElement;
+		let dragging = false;
+		let dragStartX = 0;
+		let dragBase = 0;
+		const onDragDown = (event: PointerEvent) => {
+			if (event.button !== 0) return;
+			dragging = true;
+			dragStartX = event.clientX;
+			dragBase = engine.bias;
+		};
+		const onDragMove = (event: PointerEvent) => {
+			if (!dragging) return;
+			const dx = event.clientX - dragStartX;
+			if (Math.abs(dx) > 5) event.preventDefault();
+			engine.bias = Math.max(-1.25, Math.min(1.25, dragBase + (dx / 180) * 1.15));
+		};
+		const onDragUp = () => {
+			dragging = false;
+		};
+		header?.addEventListener("pointerdown", onDragDown);
+		window.addEventListener("pointermove", onDragMove, { passive: false });
+		window.addEventListener("pointerup", onDragUp);
+		window.addEventListener("pointercancel", onDragUp);
+		const removeDrag = () => {
+			header?.removeEventListener("pointerdown", onDragDown);
+			window.removeEventListener("pointermove", onDragMove);
+			window.removeEventListener("pointerup", onDragUp);
+			window.removeEventListener("pointercancel", onDragUp);
 		};
 		const resize = () => {
 			const rect = canvas.getBoundingClientRect();
@@ -161,6 +189,7 @@ export function ArticleCurrent({ title, tags }: { title: string; tags: string[] 
 			resizeObserver.disconnect();
 			intersection.disconnect();
 			window.removeEventListener("pointermove", locate);
+			removeDrag();
 			layer.replaceChildren();
 		};
 		if (reduced) {
@@ -168,6 +197,7 @@ export function ArticleCurrent({ title, tags }: { title: string; tags: string[] 
 			return () => {
 				resizeObserver.disconnect();
 				window.removeEventListener("pointermove", locate);
+				removeDrag();
 			};
 		}
 		document.fonts.ready.then(() => {
@@ -178,7 +208,7 @@ export function ArticleCurrent({ title, tags }: { title: string; tags: string[] 
 			raf = requestAnimationFrame(loop);
 		});
 		return stop;
-	}, [title, tags, resolvedTheme]);
+	}, [title, tags, palette]);
 
 	return (
 		<div ref={rootRef} className="article-current" aria-hidden="true">

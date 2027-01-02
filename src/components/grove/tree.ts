@@ -186,7 +186,7 @@ export function generateTree(rawSeed: number): Tree {
 	}
 
 	// Sample leaves from the whole outer crown, not only the highest tips.
-	const targetLeaves = 58 + Math.floor(random() * 14);
+	const targetLeaves = 86 + Math.floor(random() * 16);
 	const shuffled = candidates
 		.filter((candidate) => candidate.depth <= 2)
 		.map((candidate) => ({
@@ -196,20 +196,62 @@ export function generateTree(rawSeed: number): Tree {
 		.sort((a, b) => a.order - b.order)
 		.map(({ candidate }) => candidate);
 	const picked = shuffled.slice(0, targetLeaves);
-	const leaves: Leaf[] = picked.map((candidate) => {
+	const ANCHOR_CHARS = [..."林河光字书屋影风"];
+	const anchorCount = 4 + Math.floor(random() * 3);
+	const ranked = [...picked].sort(
+		(a, b) => Math.abs(b.x) - b.y * 0.55 - (Math.abs(a.x) - a.y * 0.55),
+	);
+	const anchorList: LeafCandidate[] = [];
+	for (const candidate of ranked) {
+		if (
+			anchorList.every((other) => Math.hypot(candidate.x - other.x, candidate.y - other.y) > 12)
+		) {
+			anchorList.push(candidate);
+		}
+		if (anchorList.length >= anchorCount) break;
+	}
+	const anchors = new Map(anchorList.map((candidate, index) => [candidate, index]));
+	const drafted: Leaf[] = picked.map((candidate) => {
+		const anchorIndex = anchors.get(candidate);
+		const isAnchor = anchorIndex !== undefined;
 		const toneRoll = random();
+		const scaleRoll = random();
 		return {
 			x: candidate.x + (random() - 0.5) * 1.5,
 			y: candidate.y + (random() - 0.5) * 1.5,
-			char: CHARACTERS[Math.floor(random() * CHARACTERS.length)],
-			size: 3.05 + random() * 1.6 + (candidate.depth <= 1 ? 0.32 : 0),
-			tone: toneRoll < 0.22 ? "ember" : toneRoll < 0.64 ? "ink" : "soft",
-			hand: random() < 0.32,
+			char: isAnchor
+				? ANCHOR_CHARS[(anchorIndex + seed) % ANCHOR_CHARS.length]
+				: CHARACTERS[Math.floor(random() * CHARACTERS.length)],
+			size: isAnchor
+				? 6.1 + random() * 1.5
+				: scaleRoll < 0.28
+					? 2.15 + random() * 0.65
+					: 3.0 + random() * 1.15,
+			tone: isAnchor
+				? toneRoll < 0.3
+					? "ember"
+					: "ink"
+				: toneRoll < 0.2
+					? "ember"
+					: toneRoll < 0.62
+						? "ink"
+						: "soft",
+			hand: isAnchor ? false : random() < 0.38,
 			born: candidate.time + random() * 0.03 * (longest || 1),
 			phase: random() * Math.PI * 2,
 		};
 	});
-
+	// Larger leaves win their space first; smaller leaves fill the gaps without piling up.
+	drafted.sort((a, b) => b.size - a.size);
+	const leaves: Leaf[] = [];
+	for (const leaf of drafted) {
+		const clashes = leaves.some((other) => {
+			const dx = leaf.x - other.x;
+			const dy = leaf.y - other.y;
+			return dx * dx + dy * dy < ((leaf.size + other.size) * 0.36) ** 2;
+		});
+		if (!clashes) leaves.push(leaf);
+	}
 	// Normalise all clocks to 0..1 so growth speed does not depend on seed geometry.
 	const span = longest || 1;
 	for (const branch of branches) {

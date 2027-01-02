@@ -1,5 +1,6 @@
 import { MoveRight } from "lucide-react";
 import Link from "next/link";
+import { TypeMeadow } from "@/components/grove/type-meadow";
 import { Exhibition } from "@/components/home/exhibition";
 import { Riverbank } from "@/components/home/riverbank";
 import { SiteNav } from "@/components/ui/site-nav";
@@ -7,6 +8,17 @@ import { getPublishedPosts } from "@/lib/content";
 
 export default function HomePage() {
 	const posts = getPublishedPosts();
+	const meadowWords = [
+		...new Set(
+			posts
+				.slice(0, 7)
+				.flatMap((post) => [...post.title, ...post.tags.join("")])
+				.join("")
+				.replace(/\s/g, ""),
+		),
+	]
+		.slice(0, 64)
+		.join("");
 	const picks = ["字体推荐", "二叉树问题", "终端美化", "计算机网络"]
 		.map((slug) => posts.find((post) => post.slug === slug))
 		.filter((post) => post !== undefined);
@@ -47,6 +59,7 @@ export default function HomePage() {
 						</Link>
 					</footer>
 				</div>
+				<TypeMeadow words={meadowWords} className="meadow-home" />
 			</main>
 		</>
 	);

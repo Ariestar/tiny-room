@@ -241,3 +241,34 @@
 	position: relative;
 	isolation: isolate;
 }
+
+.type-meadow {
+	position: relative;
+	overflow: hidden;
+	pointer-events: none;
+}
+.type-meadow canvas {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+.meadow-home {
+	width: 100%;
+	height: clamp(120px, 13vw, 180px);
+	margin-top: -18px;
+}
+.colophon-tree .meadow-about {
+	position: absolute;
+	right: -10%;
+	bottom: -14px;
+	left: -10%;
+	height: 138px;
+}
+@media (max-width: 860px) {
+	.meadow-home {
+		height: 112px;
+	}
+	.colophon-tree .meadow-about {
+		height: 108px;
+	}
+}

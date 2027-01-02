@@ -602,3 +602,33 @@ body {
 .reading-prose :where(h2, h3) {
 	hanging-punctuation: first allow-end;
 }
+
+/* Shared palette for every generative layer; theme follows the DOM, never React state order. */
+:root {
+	--art-ink: var(--ink);
+	--art-ember: #b25a34;
+	--art-sun-core: rgba(243, 158, 93, 0.18);
+	--art-sun-edge: rgba(201, 88, 52, 0.06);
+	--art-ring: 0.2;
+}
+.dark {
+	--art-ink: var(--ink);
+	--art-ember: #f1b36c;
+	--art-sun-core: rgba(243, 158, 93, 0.34);
+	--art-sun-edge: rgba(201, 88, 52, 0.09);
+	--art-ring: 0.28;
+}
+
+.signature-name-wrap {
+	position: relative;
+	display: inline-block;
+}
+.signature-name.is-dissolving {
+	color: transparent;
+}
+.signature-particles {
+	position: absolute;
+	top: -6px;
+	left: -6px;
+	pointer-events: none;
+}

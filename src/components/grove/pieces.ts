@@ -87,6 +87,8 @@ export class TypeCurrent {
 	private trailCtx: CanvasRenderingContext2D | null;
 	private particles: Particle[] = [];
 	glyphs: ArtGlyph[] = [];
+	/** Persistent drag-induced deflection shared with the article reader. */
+	bias = 0;
 	private width = 1;
 	private height = 1;
 	private dpr = 1;
@@ -160,7 +162,7 @@ export class TypeCurrent {
 		for (const p of this.particles) {
 			p.life += dt * 60;
 			const [dvx, dvy] = deflect(p.x, p.y, this.width, this.height, pointer);
-			const angle = flowAngle(p.x / this.width, p.y / this.height, time, this.phase);
+			const angle = flowAngle(p.x / this.width, p.y / this.height, time, this.phase) + this.bias;
 			const speed = 64 + 22 * Math.sin((p.x / this.width) * 2.4 + (p.y / this.height) * 1.8);
 			p.px = p.x;
 			p.py = p.y;
@@ -189,7 +191,7 @@ export class TypeCurrent {
 		const margin = Math.min(this.width, this.height) * 0.09;
 		for (const g of this.glyphs) {
 			const [dvx, dvy] = deflect(g.x, g.y, this.width, this.height, pointer);
-			const angle = flowAngle(g.x / this.width, g.y / this.height, time, this.phase);
+			const angle = flowAngle(g.x / this.width, g.y / this.height, time, this.phase) + this.bias;
 			const vx = Math.cos(angle) + dvx;
 			const vy = Math.sin(angle) + dvy;
 			const len = Math.hypot(vx, vy) || 1;
