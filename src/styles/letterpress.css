@@ -570,3 +570,35 @@ body:has(.mailroom[open]) {
 		transition: none;
 	}
 }
+
+/* Shared typesetting details: intentional line breaks and Chinese punctuation. */
+body {
+	font-kerning: normal;
+}
+::selection {
+	background: color-mix(in srgb, var(--ember) 27%, transparent);
+	color: var(--ink);
+}
+.signature h1,
+.listing h1,
+.colophon h1,
+.type-grove h2,
+.shelf h2,
+.exhibit .caption strong,
+.post-title {
+	text-wrap: balance;
+}
+.signature p,
+.colophon p,
+.post-desc,
+.food-panel-dek,
+.reading-prose :where(p) {
+	text-wrap: pretty;
+}
+.signature h1,
+.listing h1,
+.colophon h1,
+.post-title,
+.reading-prose :where(h2, h3) {
+	hanging-punctuation: first allow-end;
+}

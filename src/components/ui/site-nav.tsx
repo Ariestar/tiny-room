@@ -10,7 +10,15 @@ import { useHotkeysOptional } from "@/components/hotkeys/hotkey-provider";
 
 import { rooms } from "@/lib/exhibition";
 
-export type RoomKey = "home" | "river" | "darkroom" | "foodmap" | "reading" | "index" | "about";
+export type RoomKey =
+	| "home"
+	| "river"
+	| "darkroom"
+	| "foodmap"
+	| "reading"
+	| "index"
+	| "about"
+	| "grove";
 
 const LINKS = [
 	{ key: "index", label: "索引", href: "/index" },

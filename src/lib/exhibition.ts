@@ -47,6 +47,13 @@ export function getExhibits(
 			art: "house",
 		},
 		...rooms,
+		{
+			href: "/grove",
+			title: "字林",
+			action: "随风生长的文字树",
+			type: "实验",
+			art: "grove",
+		},
 		...posts.map(({ permalink, title, created, tags }) => ({
 			href: permalink,
 			title,

@@ -1,5 +1,6 @@
 import { MoveRight } from "lucide-react";
 import Link from "next/link";
+import { TypeGrove } from "@/components/grove/type-grove";
 import { Exhibition } from "@/components/home/exhibition";
 import { Riverbank } from "@/components/home/riverbank";
 import { SiteNav } from "@/components/ui/site-nav";
@@ -17,6 +18,7 @@ export default function HomePage() {
 				<Riverbank />
 				<div className="folio">
 					<Exhibition />
+					<TypeGrove />
 					{posts.length > 0 && (
 						<section className="shelf">
 							<header>

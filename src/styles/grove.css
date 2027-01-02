@@ -1,0 +1,234 @@
+/* Type Grove: a seeded branching drawing whose leaves are live Chinese glyphs. */
+.type-grove {
+	display: grid;
+	grid-template-columns: minmax(210px, 0.68fr) minmax(0, 1.32fr);
+	align-items: center;
+	gap: clamp(28px, 5vw, 72px);
+	margin-top: clamp(72px, 8vw, 112px);
+	padding-top: clamp(42px, 4vw, 64px);
+	border-top: 1px solid var(--hairline-2);
+}
+.type-grove + .shelf {
+	margin-top: clamp(56px, 6vw, 88px);
+}
+.grove-copy {
+	align-self: center;
+	padding-top: 0;
+	min-width: 0;
+}
+.type-grove h2 {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 4px;
+	margin: 0;
+	font:
+		600 clamp(36px, 4.2vw, 54px) / 1.12 var(--font-serif),
+		"Noto Serif SC",
+		serif;
+	letter-spacing: -0.035em;
+	color: var(--ink);
+	text-wrap: balance;
+}
+.type-grove h2 em {
+	font: italic 400 0.93em / 1 var(--display);
+	letter-spacing: -0.025em;
+	color: var(--ember);
+}
+.grove-controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 18px;
+	margin-top: 28px;
+	padding-top: 8px;
+	border-top: 1px solid var(--hairline-2);
+}
+.grove-controls button {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 44px;
+	padding: 0;
+	color: var(--ink-2);
+	font-size: 14px;
+	transition: color 0.2s ease;
+}
+.grove-controls button:hover,
+.grove-controls button.is-on {
+	color: var(--ember);
+}
+.grove-controls button:focus-visible {
+	outline: 2px solid var(--ember);
+	outline-offset: 2px;
+}
+.grove-id {
+	margin-left: auto;
+	font:
+		11px var(--font-mono),
+		monospace;
+	letter-spacing: 0.1em;
+	color: var(--ink-3);
+	font-variant-numeric: tabular-nums;
+}
+.grove-link {
+	width: 100%;
+	margin-top: 8px;
+	padding: 6px 8px;
+	border: 1px solid var(--hairline-2);
+	background: var(--panel);
+	color: var(--ink-2);
+	font:
+		12px var(--font-mono),
+		monospace;
+}
+.grove-more {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin-top: 12px;
+	min-height: 44px;
+	color: var(--ember);
+	font-size: 14px;
+}
+.grove-more:hover {
+	text-decoration: underline;
+	text-underline-offset: 5px;
+}
+.grove-stage {
+	margin: 0;
+	min-width: 0;
+}
+.grove-paper {
+	position: relative;
+	height: clamp(340px, 40vw, 530px);
+	border: 1px solid var(--hairline-2);
+	overflow: hidden;
+	background-color: var(--page);
+	background-image: radial-gradient(
+		color-mix(in srgb, var(--ink) 18%, transparent) 0.8px,
+		transparent 0.9px
+	);
+	background-size: 15px 15px;
+	box-shadow: 0 16px 36px -28px color-mix(in srgb, var(--ink) 46%, transparent);
+}
+.grove-canvas {
+	display: block;
+	width: 100%;
+	height: 100%;
+	touch-action: pan-y;
+	cursor: ew-resize;
+}
+.grove-leaves {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 1px;
+	height: 1px;
+	overflow: visible;
+	pointer-events: none;
+}
+.grove-leaf {
+	position: absolute;
+	left: 0;
+	top: 0;
+	display: grid;
+	place-items: center;
+	white-space: nowrap;
+	line-height: 1;
+	text-align: center;
+}
+.grove-canvas[data-renderer="2d"] .grove-leaves {
+	display: none;
+}
+.grove-stage figcaption {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-top: 12px;
+	font:
+		11.5px / 1.6 var(--font-mono),
+		monospace;
+	letter-spacing: 0.02em;
+	color: var(--ink-3);
+}
+.grove-render-dot {
+	display: inline-block;
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--ember);
+	flex: none;
+}
+.grove-page {
+	width: var(--folio-width);
+	margin-inline: auto;
+	padding-block: clamp(108px, 10vw, 150px) 80px;
+}
+.type-grove.is-standalone {
+	margin-top: 0;
+	padding-top: 0;
+	border-top: 0;
+	grid-template-columns: minmax(240px, 0.66fr) minmax(0, 1.34fr);
+	align-items: center;
+	min-height: calc(100dvh - 230px);
+}
+.is-standalone .grove-copy {
+	padding-top: 0;
+}
+.is-standalone h2 {
+	font-size: clamp(44px, 5.8vw, 76px);
+}
+.is-standalone .grove-paper {
+	height: clamp(460px, 68dvh, 690px);
+}
+.is-standalone .grove-stage figcaption {
+	font-size: 12px;
+}
+@media (max-width: 860px) {
+	.type-grove,
+	.type-grove.is-standalone {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 28px;
+		min-height: 0;
+	}
+	.is-standalone .grove-copy {
+		padding-top: 0;
+	}
+	.is-standalone h2 {
+		font-size: clamp(38px, 10vw, 56px);
+	}
+	.grove-paper,
+	.is-standalone .grove-paper {
+		height: clamp(360px, 88vw, 480px);
+	}
+	.grove-copy {
+		align-self: start;
+	}
+}
+@media (max-width: 520px) {
+	.type-grove {
+		margin-top: 56px;
+		padding-top: 36px;
+		gap: 24px;
+	}
+	.type-grove h2 {
+		font-size: 34px;
+	}
+	.grove-controls {
+		gap: 2px 16px;
+	}
+	.grove-id {
+		margin-left: 0;
+		flex-basis: 100%;
+		padding-top: 2px;
+	}
+	.grove-paper {
+		height: 360px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.grove-controls button {
+		transition: none;
+	}
+}
