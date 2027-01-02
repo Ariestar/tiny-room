@@ -232,3 +232,34 @@
 		transition: none;
 	}
 }
+
+.grove-modes {
+	display: flex;
+	align-items: center;
+	gap: 22px;
+	margin-bottom: 20px;
+	border-bottom: 1px solid var(--hairline);
+}
+.grove-modes button {
+	min-height: 40px;
+	padding: 0 0 8px;
+	margin-bottom: -1px;
+	border-bottom: 1px solid transparent;
+	color: var(--ink-3);
+	font-size: 14px;
+	transition:
+		color 0.2s ease,
+		border-color 0.2s ease;
+}
+.grove-modes button:hover {
+	color: var(--ink);
+}
+.grove-modes button[aria-selected="true"] {
+	color: var(--ember);
+	border-bottom-color: var(--ember);
+}
+@media (prefers-reduced-motion: reduce) {
+	.grove-modes button {
+		transition: none;
+	}
+}

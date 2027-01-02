@@ -49,8 +49,8 @@ export function getExhibits(
 		...rooms,
 		{
 			href: "/grove",
-			title: "字林",
-			action: "随风生长的文字树",
+			title: "字林 · 字流 · 字阵",
+			action: "随种子变化的生成艺术",
 			type: "实验",
 			art: "grove",
 		},
